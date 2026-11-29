@@ -1,4 +1,3 @@
-
 package com.gymfood.notifications.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -7,6 +6,7 @@ import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClient;
 
@@ -22,11 +22,13 @@ import java.util.Map;
 @CrossOrigin(origins = "http://localhost:4200")
 public class NotificationController {
 
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient = RestClient.builder()
+            .requestFactory(new SimpleClientHttpRequestFactory())
+            .build();
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private final List<Map<String, Object>> history =
-            Collections.synchronizedList(new ArrayList<>());
+        Collections.synchronizedList(new ArrayList<>());
 
     @Value("${n8n.webhook.url}")
     private String n8nWebhookUrl;
@@ -57,6 +59,7 @@ public class NotificationController {
             restClient.post()
                     .uri(n8nWebhookUrl.trim())
                     .contentType(MediaType.APPLICATION_JSON)
+                    .accept(MediaType.APPLICATION_JSON)
                     .body(jsonBody)
                     .retrieve()
                     .toBodilessEntity();
@@ -74,7 +77,7 @@ public class NotificationController {
     }
 
     @GetMapping
-    public List<Map<String, Object>> getHistory() {
-        return history;
-    }
+public List<Map<String, Object>> getHistory() {
+    return history;
+}
 }
