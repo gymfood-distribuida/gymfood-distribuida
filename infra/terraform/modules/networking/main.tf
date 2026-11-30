@@ -189,11 +189,11 @@ resource "aws_security_group" "db_sg" {
   }
 
   ingress {
-    from_port       = 6379
-    to_port         = 6379
-    protocol        = "tcp"
-    security_groups = [aws_security_group.app_sg.id, aws_security_group.bastion_sg.id]
-  }
+  from_port   = 5678
+  to_port     = 5678
+  protocol    = "tcp"
+  cidr_blocks = ["0.0.0.0/0"]
+}
 
   egress {
     from_port   = 0

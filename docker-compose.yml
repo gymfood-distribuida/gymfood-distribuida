@@ -2,7 +2,7 @@ services:
   postgres-auth:
     image: postgres:16-alpine
     container_name: gymfood-postgres-auth
-    restart: unless-stopped
+    restart: always
     environment:
       POSTGRES_DB: gymfood_auth
       POSTGRES_USER: gymfood_user
@@ -11,21 +11,63 @@ services:
       - "5432:5432"
     volumes:
       - postgres_auth_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gymfood_user -d gymfood_auth"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
   n8n:
     image: n8nio/n8n:latest
     container_name: gymfood-n8n
-    restart: unless-stopped
+    restart: always
     environment:
-      - N8N_HOST=localhost
+      - N8N_HOST=0.0.0.0
       - N8N_PORT=5678
       - N8N_PROTOCOL=http
-      - WEBHOOK_URL=http://localhost:5678/
+      - N8N_SECURE_COOKIE=false
+      - WEBHOOK_URL=${PUBLIC_URL:-http://localhost:5678}/
       - GENERIC_TIMEZONE=America/Guayaquil
     ports:
       - "5678:5678"
     volumes:
       - n8n_data:/home/node/.n8n
+
+  ms-01-auth:
+    build: ./services/ms-01-auth
+    container_name: gymfood-ms-01-auth
+    restart: always
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+    environment:
+      - SERVER_PORT=8081
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-auth:5432/gymfood_auth
+      - SPRING_DATASOURCE_USERNAME=gymfood_user
+      - SPRING_DATASOURCE_PASSWORD=gymfood_pass
+      - NOTIFICATIONS_SERVICE_URL=http://ms-08-notificaciones:8088/api/notifications/welcome
+    ports:
+      - "8081:8081"
+
+  ms-08-notificaciones:
+    build: ./services/ms-08-notificaciones
+    container_name: gymfood-ms-08-notificaciones
+    restart: always
+    environment:
+      - SERVER_PORT=8088
+      - N8N_WEBHOOK_URL=http://n8n:5678/webhook/gymfood-notificaciones
+    ports:
+      - "8088:8088"
+
+  web-angular:
+    build: ./apps/web-angular
+    container_name: gymfood-web-angular
+    restart: always
+    depends_on:
+      - ms-01-auth
+      - ms-08-notificaciones
+    ports:
+      - "8080:8080"
 
 volumes:
   postgres_auth_data:

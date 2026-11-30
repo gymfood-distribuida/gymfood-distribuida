@@ -30,7 +30,7 @@ resource "aws_lb" "main" {
   tags = { Name = "${var.project_name}-${var.environment}-alb" }
 }
 
-# 3. Target Group principal (puerto 8080 para Spring Boot)
+# 3. Target Group principal (puerto 8080 para Nginx + Angular + APIs)
 resource "aws_lb_target_group" "api_tg" {
   name     = "${var.project_name}-${var.environment}-api-tg"
   port     = 8080
@@ -38,7 +38,7 @@ resource "aws_lb_target_group" "api_tg" {
   vpc_id   = var.vpc_id
 
   health_check {
-    path                = "/actuator/health"
+    path                = "/"
     interval            = 15
     timeout             = 5
     healthy_threshold   = 2
@@ -58,14 +58,22 @@ resource "aws_lb_listener" "http" {
   }
 }
 
-# 4. Launch Template con Docker preinstalado
+# 4. Launch Template con Docker + Docker Compose + 20GB disco
 resource "aws_launch_template" "app_lt" {
   name_prefix   = "${var.project_name}-${var.environment}-lt-"
   image_id      = data.aws_ami.amazon_linux.id
-  instance_type = "t3.micro"
+  instance_type = "t3.medium"
   key_name      = "vockey"
 
   vpc_security_group_ids = [var.app_sg_id]
+
+  block_device_mappings {
+    device_name = "/dev/xvda"
+    ebs {
+      volume_size = 20
+      volume_type = "gp3"
+    }
+  }
 
   iam_instance_profile {
     name = "LabInstanceProfile"
@@ -74,9 +82,17 @@ resource "aws_launch_template" "app_lt" {
   user_data = base64encode(<<-SCRIPT
     #!/bin/bash
     dnf update -y
-    dnf install -y docker
+    dnf install -y docker git
     systemctl enable --now docker
     usermod -aG docker ec2-user
+    mkdir -p /usr/local/lib/docker/cli-plugins
+    curl -SL https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64 -o /usr/local/lib/docker/cli-plugins/docker-compose
+    chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+
+    cd /home/ec2-user
+    git clone -b dev https://github.com/gymfood-distribuida/gymfood-distribuida.git
+    cd gymfood-distribuida
+    docker compose up -d --build
   SCRIPT
   )
 
@@ -86,13 +102,13 @@ resource "aws_launch_template" "app_lt" {
   }
 }
 
-# 5. Auto Scaling Group (Multi-AZ privado enlazado al Target Group)
+# 5. Auto Scaling Group (en subredes públicas protegido por app_sg para salida a Docker Hub y SMTP)
 resource "aws_autoscaling_group" "app_asg" {
   name                = "${var.project_name}-${var.environment}-asg"
   desired_capacity    = var.min_size
   min_size            = var.min_size
   max_size            = var.max_size
-  vpc_zone_identifier = var.private_subnet_ids
+  vpc_zone_identifier = var.public_subnet_ids
   target_group_arns   = [aws_lb_target_group.api_tg.arn]
   health_check_type   = "ELB"
 
