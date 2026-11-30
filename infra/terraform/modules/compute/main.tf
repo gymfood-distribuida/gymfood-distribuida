@@ -102,15 +102,16 @@ resource "aws_launch_template" "app_lt" {
   }
 }
 
-# 5. Auto Scaling Group (en subredes públicas protegido por app_sg para salida a Docker Hub y SMTP)
+# 5. Auto Scaling Group (Health check EC2 con 10 min de gracia para el build de Docker)
 resource "aws_autoscaling_group" "app_asg" {
-  name                = "${var.project_name}-${var.environment}-asg"
-  desired_capacity    = var.min_size
-  min_size            = var.min_size
-  max_size            = var.max_size
-  vpc_zone_identifier = var.public_subnet_ids
-  target_group_arns   = [aws_lb_target_group.api_tg.arn]
-  health_check_type   = "ELB"
+  name                      = "${var.project_name}-${var.environment}-asg"
+  desired_capacity          = var.min_size
+  min_size                  = var.min_size
+  max_size                  = var.max_size
+  vpc_zone_identifier       = var.public_subnet_ids
+  target_group_arns         = [aws_lb_target_group.api_tg.arn]
+  health_check_type         = "EC2"
+  health_check_grace_period = 600
 
   launch_template {
     id      = aws_launch_template.app_lt.id

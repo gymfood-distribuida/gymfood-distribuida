@@ -142,7 +142,7 @@ resource "aws_security_group" "bastion_sg" {
 
 resource "aws_security_group" "app_sg" {
   name        = "${var.project_name}-${var.environment}-app-sg"
-  description = "Trafico privado hacia microservicios"
+  description = "Trafico privado hacia microservicios y panel n8n"
   vpc_id      = aws_vpc.main.id
 
   ingress {
@@ -150,6 +150,13 @@ resource "aws_security_group" "app_sg" {
     to_port         = 9090
     protocol        = "tcp"
     security_groups = [aws_security_group.alb_sg.id]
+  }
+
+  ingress {
+    from_port   = 5678
+    to_port     = 5678
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
   }
 
   ingress {
@@ -189,11 +196,11 @@ resource "aws_security_group" "db_sg" {
   }
 
   ingress {
-  from_port   = 5678
-  to_port     = 5678
-  protocol    = "tcp"
-  cidr_blocks = ["0.0.0.0/0"]
-}
+    from_port       = 6379
+    to_port         = 6379
+    protocol        = "tcp"
+    security_groups = [aws_security_group.app_sg.id, aws_security_group.bastion_sg.id]
+  }
 
   egress {
     from_port   = 0
