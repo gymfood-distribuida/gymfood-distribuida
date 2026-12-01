@@ -1,3 +1,4 @@
+
 package com.gymfood.notifications.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -25,13 +26,17 @@ public class NotificationController {
     private final RestClient restClient = RestClient.builder()
             .requestFactory(new SimpleClientHttpRequestFactory())
             .build();
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private final List<Map<String, Object>> history =
-        Collections.synchronizedList(new ArrayList<>());
+            Collections.synchronizedList(new ArrayList<>());
 
     @Value("${n8n.webhook.url}")
     private String n8nWebhookUrl;
+
+    @Value("${n8n.webhook.token:}")
+    private String n8nWebhookToken;
 
     @PostMapping("/welcome")
     public ResponseEntity<?> sendWelcome(
@@ -60,6 +65,15 @@ public class NotificationController {
                     .uri(n8nWebhookUrl.trim())
                     .contentType(MediaType.APPLICATION_JSON)
                     .accept(MediaType.APPLICATION_JSON)
+                    .headers(headers -> {
+                        if (n8nWebhookToken != null
+                                && !n8nWebhookToken.isBlank()) {
+                            headers.set(
+                                    "X-Gymfood-Token",
+                                    n8nWebhookToken.trim()
+                            );
+                        }
+                    })
                     .body(jsonBody)
                     .retrieve()
                     .toBodilessEntity();
@@ -77,7 +91,7 @@ public class NotificationController {
     }
 
     @GetMapping
-public List<Map<String, Object>> getHistory() {
-    return history;
-}
+    public List<Map<String, Object>> getHistory() {
+        return history;
+    }
 }

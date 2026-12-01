@@ -33,3 +33,6 @@ override.tf
 Thumbs.db
 .idea/
 .vscode/
+
+.env
+*.pem

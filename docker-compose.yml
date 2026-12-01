@@ -4,15 +4,15 @@ services:
     container_name: gymfood-postgres-auth
     restart: always
     environment:
-      POSTGRES_DB: gymfood_auth
-      POSTGRES_USER: gymfood_user
-      POSTGRES_PASSWORD: gymfood_pass
+      POSTGRES_DB: ${POSTGRES_DB:-gymfood_auth}
+      POSTGRES_USER: ${POSTGRES_USER:-gymfood_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gymfood_pass}
     ports:
       - "5432:5432"
     volumes:
       - postgres_auth_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U gymfood_user -d gymfood_auth"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gymfood_user} -d ${POSTGRES_DB:-gymfood_auth}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -42,9 +42,9 @@ services:
         condition: service_healthy
     environment:
       - SERVER_PORT=8081
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-auth:5432/gymfood_auth
-      - SPRING_DATASOURCE_USERNAME=gymfood_user
-      - SPRING_DATASOURCE_PASSWORD=gymfood_pass
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-auth:5432/${POSTGRES_DB:-gymfood_auth}
+      - SPRING_DATASOURCE_USERNAME=${POSTGRES_USER:-gymfood_user}
+      - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD:-gymfood_pass}
       - NOTIFICATIONS_SERVICE_URL=http://ms-08-notificaciones:8088/api/notifications/welcome
     ports:
       - "8081:8081"
@@ -55,7 +55,8 @@ services:
     restart: always
     environment:
       - SERVER_PORT=8088
-      - N8N_WEBHOOK_URL=http://n8n:5678/webhook/gymfood-notificaciones
+      - N8N_WEBHOOK_URL=${N8N_WEBHOOK_URL:-http://n8n:5678/webhook/gymfood-notificaciones}
+      - N8N_WEBHOOK_TOKEN=${N8N_WEBHOOK_TOKEN:-}
     ports:
       - "8088:8088"
 

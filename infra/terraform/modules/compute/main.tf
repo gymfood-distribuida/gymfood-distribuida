@@ -30,7 +30,7 @@ resource "aws_lb" "main" {
   tags = { Name = "${var.project_name}-${var.environment}-alb" }
 }
 
-# 3. Target Group principal (puerto 8080 para Nginx + Angular + APIs)
+# 3. Target Group principal (puerto 8080 para web-angular)
 resource "aws_lb_target_group" "api_tg" {
   name     = "${var.project_name}-${var.environment}-api-tg"
   port     = 8080
@@ -58,7 +58,7 @@ resource "aws_lb_listener" "http" {
   }
 }
 
-# 4. Launch Template con Docker + Docker Compose + 20GB disco
+# 4. Launch Template con Docker + Docker Compose + Buildx + 20GB disco
 resource "aws_launch_template" "app_lt" {
   name_prefix   = "${var.project_name}-${var.environment}-lt-"
   image_id      = data.aws_ami.amazon_linux.id
@@ -91,9 +91,15 @@ resource "aws_launch_template" "app_lt" {
     curl -SL https://github.com/docker/buildx/releases/download/v0.19.3/buildx-v0.19.3.linux-amd64 -o /usr/local/lib/docker/cli-plugins/docker-buildx
     chmod +x /usr/local/lib/docker/cli-plugins/docker-compose /usr/local/lib/docker/cli-plugins/docker-buildx
 
+    TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")
+    PUBLIC_IP=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/public-ipv4)
+
     cd /home/ec2-user
-    git clone -b dev https://github.com/gymfood-distribuida/gymfood-distribuida.git
+    git clone -b ${var.environment == "prod" ? "main" : var.environment} https://github.com/gymfood-distribuida/gymfood-distribuida.git
     cd gymfood-distribuida
+
+    printf "POSTGRES_DB=gymfood_auth\nPOSTGRES_USER=gymfood_user\nPOSTGRES_PASSWORD=gymfood_pass\nPUBLIC_URL=http://%s:5678\nN8N_WEBHOOK_URL=http://n8n:5678/webhook/gymfood-notificaciones\nN8N_WEBHOOK_TOKEN=gf_sec_2026_89a7f6d5c4b3a2e1\n" "$PUBLIC_IP" > .env
+
     docker compose up -d --build
   SCRIPT
   )
