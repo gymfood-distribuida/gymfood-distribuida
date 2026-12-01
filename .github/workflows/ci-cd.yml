@@ -12,7 +12,7 @@ env:
 
 jobs:
   # ---------------------------------------------------------
-  # 1. UNIT TESTS (Spring Boot + Angular 20)
+  # 1. UNIT TESTS (Aislados en memoria con H2 + Angular 20)
   # ---------------------------------------------------------
   unit-tests:
     name: 1. Unit Tests
@@ -34,6 +34,9 @@ jobs:
 
       - name: Unit Tests - ms-08-notificaciones
         working-directory: ./services/ms-08-notificaciones
+        env:
+          N8N_WEBHOOK_URL: http://localhost:5678/webhook/gymfood-notificaciones
+          N8N_WEBHOOK_TOKEN: test_token_ci
         run: mvn test -B
 
       - name: Configurar Node ${{ env.NODE_VERSION }}
