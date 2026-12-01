@@ -177,18 +177,24 @@ jobs:
   # ---------------------------------------------------------
   # 5. DESPLIEGUE AUTOMATICO A QA
   # ---------------------------------------------------------
+  # ---------------------------------------------------------
+  # 5. DESPLIEGUE AUTOMATICO A QA (Tunel seguro via Bastion)
+  # ---------------------------------------------------------
   deploy-qa:
     name: Deploy to QA
     runs-on: ubuntu-latest
     needs: [unit-tests, functional-tests, load-tests, e2e-tests]
     if: github.ref == 'refs/heads/qa' && github.event_name == 'push'
     steps:
-      - name: Desplegar cambios en EC2 QA via SSH
+      - name: Desplegar cambios en EC2 QA via Bastion
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.QA_EC2_HOST }}
           username: ec2-user
           key: ${{ secrets.EC2_SSH_KEY }}
+          proxy_host: ${{ secrets.QA_BASTION_HOST }}
+          proxy_username: ec2-user
+          proxy_key: ${{ secrets.EC2_SSH_KEY }}
           script: |
             cd /home/ec2-user/gymfood-distribuida
             sudo git fetch origin qa
@@ -205,12 +211,15 @@ jobs:
     needs: [unit-tests, functional-tests, load-tests, e2e-tests]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     steps:
-      - name: Desplegar cambios en EC2 PROD via SSH
+      - name: Desplegar cambios en EC2 PROD via Bastion
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.PROD_EC2_HOST }}
           username: ec2-user
           key: ${{ secrets.EC2_SSH_KEY }}
+          proxy_host: ${{ secrets.PROD_BASTION_HOST }}
+          proxy_username: ec2-user
+          proxy_key: ${{ secrets.EC2_SSH_KEY }}
           script: |
             cd /home/ec2-user/gymfood-distribuida
             sudo git fetch origin main
