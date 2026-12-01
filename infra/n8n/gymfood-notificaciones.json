@@ -1,0 +1,114 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "gymfood-notificaciones",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "6c29cf28-0ba9-49de-8ee3-b6530132b98e",
+      "name": "Webhook",
+      "webhookId": "c048163f-f859-4a49-9233-ca81ee2b3bb7",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "mjHyEDaRd2bP0Lzj",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3331bf95-36e9-42f6-b973-e214c2f04616",
+              "name": "estado",
+              "value": "Notificación de bienvenida procesada",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "b9bffd11-16de-4f78-bec6-e04bbcabb7d2",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "fromEmail": "luismaritza01@gmail.com",
+        "toEmail": "={{ $('Webhook').item.json.body.email}}",
+        "subject": "=¡Bienvenido a GYMFOOD, {{ $('Webhook').item.json.body.fullName }}!",
+        "html": "=<!DOCTYPE html>\n<html lang=\"es\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n</head>\n<body style=\"margin: 0; padding: 0; background-color: #0f172a; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">\n  <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color: #0f172a; padding: 32px 16px;\">\n    <tr>\n      <td align=\"center\">\n        <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width: 580px; background-color: #1e293b; border-radius: 14px; overflow: hidden; border: 1px solid #334155;\">\n          <!-- Header -->\n          <tr>\n            <td style=\"background: linear-gradient(135deg, #16a34a 0%, #15803d 100%); padding: 28px 32px; text-align: center;\">\n              <h1 style=\"margin: 0; color: #ffffff; font-size: 26px; letter-spacing: 1px; text-transform: uppercase;\">GYMFOOD</h1>\n              <p style=\"margin: 6px 0 0; color: #dcfce7; font-size: 13px; letter-spacing: 0.5px;\">Suplementación &amp; Rendimiento Deportivo</p>\n            </td>\n          </tr>\n          <!-- Body -->\n          <tr>\n            <td style=\"padding: 32px; color: #e2e8f0;\">\n              <h2 style=\"margin: 0 0 14px; color: #ffffff; font-size: 20px;\">\n                ¡Hola, {{ $json.body.nombre || 'Atleta' }}!\n              </h2>\n              <p style=\"margin: 0 0 20px; font-size: 15px; line-height: 1.6; color: #cbd5e1;\">\n                {{ $json.body.mensaje || 'Tu cuenta en GymFood ya está activa. Ya puedes explorar nuestro catálogo de proteínas, creatinas y pre-entrenos con disponibilidad en tiempo real.' }}\n              </p>\n              <!-- Highlight Box -->\n              <div style=\"background-color: #0f172a; border-left: 4px solid #22c55e; padding: 14px 18px; border-radius: 6px; margin-bottom: 26px;\">\n                <p style=\"margin: 0; font-size: 13px; color: #94a3b8;\">\n                  <strong style=\"color: #22c55e;\">Estado de cuenta:</strong> Verificada en ambiente QA<br>\n                  <strong style=\"color: #22c55e;\">Acceso directo:</strong> Catálogo, pedidos y recomendaciones personalizadas\n                </p>\n              </div>\n              <!-- CTA Button -->\n              <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">\n                <tr>\n                  <td align=\"center\">\n                    <a href=\"http://gymfood-qa-alb-1446618831.us-east-1.elb.amazonaws.com/tienda\"\n                       style=\"display: inline-block; background-color: #22c55e; color: #052e16; font-weight: 700; font-size: 15px; text-decoration: none; padding: 14px 32px; border-radius: 8px;\">\n                      Explorar Catálogo GymFood\n                    </a>\n                  </td>\n                </tr>\n              </table>\n            </td>\n          </tr>\n          <!-- Footer -->\n          <tr>\n            <td style=\"background-color: #0f172a; padding: 20px 32px; text-align: center; border-top: 1px solid #334155;\">\n              <p style=\"margin: 0; font-size: 12px; color: #64748b;\">\n                Este es un mensaje automático generado por el sistema distribuido de <strong>GymFood</strong>.\n              </p>\n            </td>\n          </tr>\n        </table>\n      </td>\n    </tr>\n  </table>\n</body>\n</html>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "3a2aa7f8-5309-4b8a-b950-4ef99a0b0f0f",
+      "name": "Send an Email",
+      "webhookId": "24125fdc-efb2-4e91-9c7d-3ad3eb519acc",
+      "credentials": {
+        "smtp": {
+          "id": "90WgNLA3KzjraUWF",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Send an Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "302d6818-09b6-46d2-b971-bf832962bc5c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6fc89e2df45605f5cfe23b78d6ba80c07dc5e38aaf489a5e6cd13be61f3538f9"
+  },
+  "nodeGroups": [],
+  "id": "P5Aly8sJItuqvZ42",
+  "tags": []
+}
