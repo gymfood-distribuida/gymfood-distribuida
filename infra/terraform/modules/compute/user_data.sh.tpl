@@ -43,4 +43,4 @@ EOF
 
 chmod +x /home/ec2-user/start-gymfood.sh
 chown ec2-user:ec2-user /home/ec2-user/start-gymfood.sh
-/home/ec2-user/start-gymfood.sh
+/home/ec2-user/start-gymfood.sh || echo "Aviso: esperando primer push de imagenes hacia ECR"

@@ -14,6 +14,7 @@ import com.gymfood.notifications.infrastructure.adapter.out.notification.N8nWebh
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.client.RestClient;
 
 import java.util.List;
 
@@ -28,10 +29,11 @@ public class BeanConfiguration {
 
     @Bean
     public WebhookPort webhookPort(
+            RestClient.Builder restClientBuilder,
             @Value("${n8n.webhook.url}") String webhookUrl,
             @Value("${n8n.webhook.token:}") String webhookToken
     ) {
-        return new N8nWebhookAdapter(new ObjectMapper(), webhookUrl, webhookToken);
+        return new N8nWebhookAdapter(restClientBuilder, new ObjectMapper(), webhookUrl, webhookToken);
     }
 
     @Bean

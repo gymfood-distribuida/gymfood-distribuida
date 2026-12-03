@@ -12,18 +12,25 @@ import java.util.Map;
 
 /**
  * Adapter: traduce {@link WebhookPort} al webhook de n8n (cabecera X-Gymfood-Token incluida).
+ * Usa {@link RestClient.Builder} inyectado por Spring para propagar contexto de trazabilidad W3C.
  * Un fallo de red no se propaga: se devuelve el mensaje para marcarlo como N8N inactivo.
  */
 public class N8nWebhookAdapter implements WebhookPort {
 
-    private final RestClient restClient = RestClient.builder()
-            .requestFactory(new SimpleClientHttpRequestFactory())
-            .build();
+    private final RestClient restClient;
     private final ObjectMapper objectMapper;
     private final String webhookUrl;
     private final String webhookToken;
 
-    public N8nWebhookAdapter(ObjectMapper objectMapper, String webhookUrl, String webhookToken) {
+    public N8nWebhookAdapter(
+            RestClient.Builder restClientBuilder,
+            ObjectMapper objectMapper,
+            String webhookUrl,
+            String webhookToken
+    ) {
+        this.restClient = restClientBuilder
+                .requestFactory(new SimpleClientHttpRequestFactory())
+                .build();
         this.objectMapper = objectMapper;
         this.webhookUrl = webhookUrl;
         this.webhookToken = webhookToken;

@@ -175,10 +175,7 @@ jobs:
         run: docker compose down -v
 
   # ---------------------------------------------------------
-  # 5. DESPLIEGUE AUTOMATICO A QA
-  # ---------------------------------------------------------
-  # ---------------------------------------------------------
-  # 5. DESPLIEGUE AUTOMATICO A QA (Tunel seguro via Bastion)
+  # 5. DESPLIEGUE AUTOMATICO A QA (S3 Frontend + ECR + ASG)
   # ---------------------------------------------------------
   deploy-qa:
     name: Deploy to QA
@@ -186,24 +183,62 @@ jobs:
     needs: [unit-tests, functional-tests, load-tests, e2e-tests]
     if: github.ref == 'refs/heads/qa' && github.event_name == 'push'
     steps:
-      - name: Desplegar cambios en EC2 QA via Bastion
-        uses: appleboy/ssh-action@v1.0.3
+      - name: Checkout codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar Node ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
         with:
-          host: ${{ secrets.QA_EC2_HOST }}
-          username: ec2-user
-          key: ${{ secrets.EC2_SSH_KEY }}
-          proxy_host: ${{ secrets.QA_BASTION_HOST }}
-          proxy_username: ec2-user
-          proxy_key: ${{ secrets.EC2_SSH_KEY }}
-          script: |
-            cd /home/ec2-user/gymfood-distribuida
-            sudo git fetch origin qa
-            sudo git checkout qa
-            sudo git pull origin qa
-            sudo docker compose up -d --build
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Compilar frontend Angular (produccion)
+        working-directory: ./apps/web-angular
+        run: |
+          npm ci
+          npm run build -- --configuration production
+
+      - name: Configurar credenciales AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - name: Desplegar frontend estatico en Amazon S3 (QA)
+        run: |
+          ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          S3_BUCKET="${{ secrets.QA_S3_BUCKET }}"
+          if [ -z "$S3_BUCKET" ]; then
+            S3_BUCKET="gymfood-qa-web-${ACCOUNT_ID}"
+          fi
+          aws s3 sync ./apps/web-angular/dist/web-angular/browser "s3://${S3_BUCKET}" --delete
+
+      - name: Login a Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Construir, etiquetar y subir imagenes Docker a ECR (QA)
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build -t "$ECR_REGISTRY/gymfood-qa-ms-01-auth:$IMAGE_TAG" -t "$ECR_REGISTRY/gymfood-qa-ms-01-auth:latest" ./services/ms-01-auth
+          docker push "$ECR_REGISTRY/gymfood-qa-ms-01-auth:$IMAGE_TAG"
+          docker push "$ECR_REGISTRY/gymfood-qa-ms-01-auth:latest"
+
+          docker build -t "$ECR_REGISTRY/gymfood-qa-ms-08-notificaciones:$IMAGE_TAG" -t "$ECR_REGISTRY/gymfood-qa-ms-08-notificaciones:latest" ./services/ms-08-notificaciones
+          docker push "$ECR_REGISTRY/gymfood-qa-ms-08-notificaciones:$IMAGE_TAG"
+          docker push "$ECR_REGISTRY/gymfood-qa-ms-08-notificaciones:latest"
+
+      - name: Actualizar instancias EC2 en ASG QA (pull desde ECR)
+        run: |
+          aws autoscaling start-instance-refresh \
+            --auto-scaling-group-name gymfood-qa-asg \
+            --preferences '{"MinHealthyPercentage":0,"InstanceWarmup":120}'
 
   # ---------------------------------------------------------
-  # 6. DESPLIEGUE A PRODUCCION (Solo tras PR aprobado a main)
+  # 6. DESPLIEGUE A PRODUCCION (S3 Frontend + ECR + ASG)
   # ---------------------------------------------------------
   deploy-prod:
     name: Deploy to Production
@@ -211,18 +246,56 @@ jobs:
     needs: [unit-tests, functional-tests, load-tests, e2e-tests]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     steps:
-      - name: Desplegar cambios en EC2 PROD via Bastion
-        uses: appleboy/ssh-action@v1.0.3
+      - name: Checkout codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar Node ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
         with:
-          host: ${{ secrets.PROD_EC2_HOST }}
-          username: ec2-user
-          key: ${{ secrets.EC2_SSH_KEY }}
-          proxy_host: ${{ secrets.PROD_BASTION_HOST }}
-          proxy_username: ec2-user
-          proxy_key: ${{ secrets.EC2_SSH_KEY }}
-          script: |
-            cd /home/ec2-user/gymfood-distribuida
-            sudo git fetch origin main
-            sudo git checkout main
-            sudo git pull origin main
-            sudo docker compose up -d --build
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Compilar frontend Angular (produccion)
+        working-directory: ./apps/web-angular
+        run: |
+          npm ci
+          npm run build -- --configuration production
+
+      - name: Configurar credenciales AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - name: Desplegar frontend estatico en Amazon S3 (PROD)
+        run: |
+          ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          S3_BUCKET="${{ secrets.PROD_S3_BUCKET }}"
+          if [ -z "$S3_BUCKET" ]; then
+            S3_BUCKET="gymfood-prod-web-${ACCOUNT_ID}"
+          fi
+          aws s3 sync ./apps/web-angular/dist/web-angular/browser "s3://${S3_BUCKET}" --delete
+
+      - name: Login a Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Construir, etiquetar y subir imagenes Docker a ECR (PROD)
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build -t "$ECR_REGISTRY/gymfood-prod-ms-01-auth:$IMAGE_TAG" -t "$ECR_REGISTRY/gymfood-prod-ms-01-auth:latest" ./services/ms-01-auth
+          docker push "$ECR_REGISTRY/gymfood-prod-ms-01-auth:$IMAGE_TAG"
+          docker push "$ECR_REGISTRY/gymfood-prod-ms-01-auth:latest"
+
+          docker build -t "$ECR_REGISTRY/gymfood-prod-ms-08-notificaciones:$IMAGE_TAG" -t "$ECR_REGISTRY/gymfood-prod-ms-08-notificaciones:latest" ./services/ms-08-notificaciones
+          docker push "$ECR_REGISTRY/gymfood-prod-ms-08-notificaciones:$IMAGE_TAG"
+          docker push "$ECR_REGISTRY/gymfood-prod-ms-08-notificaciones:latest"
+
+      - name: Actualizar instancias EC2 en ASG PROD (pull desde ECR)
+        run: |
+          aws autoscaling start-instance-refresh \
+            --auto-scaling-group-name gymfood-prod-asg \
+            --preferences '{"MinHealthyPercentage":50,"InstanceWarmup":120}'
