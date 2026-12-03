@@ -1,0 +1,9 @@
+{
+  "name": "@gymfood/ms-08-notificaciones",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "build": "./mvnw clean package -DskipTests",
+    "test": "./mvnw test"
+  }
+}

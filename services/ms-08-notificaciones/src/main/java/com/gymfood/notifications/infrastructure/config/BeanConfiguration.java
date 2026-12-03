@@ -1,0 +1,54 @@
+package com.gymfood.notifications.infrastructure.config;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gymfood.notifications.application.service.GetNotificationHistoryService;
+import com.gymfood.notifications.application.service.SendWelcomeService;
+import com.gymfood.notifications.domain.port.in.GetNotificationHistoryUseCase;
+import com.gymfood.notifications.domain.port.in.SendWelcomeUseCase;
+import com.gymfood.notifications.domain.port.out.NotificationChannelStrategy;
+import com.gymfood.notifications.domain.port.out.NotificationHistoryPort;
+import com.gymfood.notifications.domain.port.out.WebhookPort;
+import com.gymfood.notifications.infrastructure.adapter.out.notification.InMemoryNotificationHistoryAdapter;
+import com.gymfood.notifications.infrastructure.adapter.out.notification.N8nWebhookAdapter;
+import com.gymfood.notifications.infrastructure.adapter.out.notification.N8nWebhookChannelStrategy;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import java.util.List;
+
+/** Cableado Spring de los puertos de notificaciones. El dominio no importa Spring. */
+@Configuration
+public class BeanConfiguration {
+
+    @Bean
+    public NotificationHistoryPort notificationHistoryPort() {
+        return new InMemoryNotificationHistoryAdapter();
+    }
+
+    @Bean
+    public WebhookPort webhookPort(
+            @Value("${n8n.webhook.url}") String webhookUrl,
+            @Value("${n8n.webhook.token:}") String webhookToken
+    ) {
+        return new N8nWebhookAdapter(new ObjectMapper(), webhookUrl, webhookToken);
+    }
+
+    @Bean
+    public NotificationChannelStrategy n8nWebhookChannelStrategy(WebhookPort webhookPort) {
+        return new N8nWebhookChannelStrategy(webhookPort);
+    }
+
+    @Bean
+    public SendWelcomeUseCase sendWelcomeUseCase(
+            NotificationHistoryPort history,
+            List<NotificationChannelStrategy> channels
+    ) {
+        return new SendWelcomeService(history, channels);
+    }
+
+    @Bean
+    public GetNotificationHistoryUseCase getNotificationHistoryUseCase(NotificationHistoryPort history) {
+        return new GetNotificationHistoryService(history);
+    }
+}
