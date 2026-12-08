@@ -3,8 +3,10 @@ name: GymFood CI/CD Pipeline
 on:
   push:
     branches: [ dev, qa, main ]
+    paths-ignore: ['docs/**', '**.md', '.gitignore', '.gitattributes']
   pull_request:
     branches: [ qa, main ]
+    paths-ignore: ['docs/**', '**.md', '.gitignore', '.gitattributes']
 
 env:
   JAVA_VERSION: '21'
@@ -20,6 +22,8 @@ jobs:
     steps:
       - name: Checkout codigo
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Configurar Java ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v4
@@ -28,21 +32,37 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
           cache: 'maven'
 
-      - name: Unit Tests - ms-01-auth
-        working-directory: ./services/ms-01-auth
-        run: mvn test -B
-
-      - name: Unit Tests - ms-08-notificaciones
-        working-directory: ./services/ms-08-notificaciones
-        env:
-          N8N_WEBHOOK_URL: http://localhost:5678/webhook/gymfood-notificaciones
-          N8N_WEBHOOK_TOKEN: test_token_ci
-        run: mvn test -B
-
       - name: Configurar Node ${{ env.NODE_VERSION }}
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: '**/package-lock.json'
+
+      - name: Instalar dependencias raiz (Turborepo)
+        run: npm ci
+
+      - name: Cache de Turborepo
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: ${{ runner.os }}-turbo-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-
+
+      - name: Unit Tests - Microservicios (Turborepo incremental)
+        env:
+          N8N_WEBHOOK_URL: http://localhost:5678/webhook/gymfood-notificaciones
+          N8N_WEBHOOK_TOKEN: test_token_ci
+        run: |
+          git config core.filemode false
+          chmod +x services/*/mvnw
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git rev-parse --verify origin/main >/dev/null 2>&1 || git fetch origin main:refs/remotes/origin/main
+            npx turbo run test --filter="...{./services/*}[origin/main]"
+          else
+            npx turbo run test --filter="...{./services/*}[HEAD^1]"
+          fi
 
       - name: Configurar Chrome Headless para Angular
         uses: browser-actions/setup-chrome@v1
@@ -152,6 +172,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: '**/package-lock.json'
 
       - name: Verificar renderizado y navegacion E2E
         run: |
@@ -190,6 +212,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: '**/package-lock.json'
 
       - name: Compilar frontend Angular (produccion)
         working-directory: ./apps/web-angular
@@ -253,6 +277,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: '**/package-lock.json'
 
       - name: Compilar frontend Angular (produccion)
         working-directory: ./apps/web-angular

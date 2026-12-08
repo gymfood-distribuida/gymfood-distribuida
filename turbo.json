@@ -3,11 +3,13 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "target/**"]
+      "inputs": ["src/**", "pom.xml", "package.json", "angular.json", "tsconfig*.json"],
+      "outputs": ["target/*.jar", "dist/**"]
     },
     "test": {
       "dependsOn": ["build"],
-      "outputs": []
+      "inputs": ["src/**", "pom.xml", "package.json"],
+      "outputs": ["target/surefire-reports/**"]
     },
     "lint": {
       "dependsOn": ["^lint"],
