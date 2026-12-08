@@ -19,7 +19,7 @@ resource "aws_internet_gateway" "igw" {
 
 resource "aws_subnet" "public_a" {
   vpc_id                  = aws_vpc.main.id
-  cidr_block              = "10.0.1.0/24"
+  cidr_block              = var.public_subnet_a_cidr
   availability_zone       = "us-east-1a"
   map_public_ip_on_launch = true
 
@@ -28,7 +28,7 @@ resource "aws_subnet" "public_a" {
 
 resource "aws_subnet" "public_b" {
   vpc_id                  = aws_vpc.main.id
-  cidr_block              = "10.0.2.0/24"
+  cidr_block              = var.public_subnet_b_cidr
   availability_zone       = "us-east-1b"
   map_public_ip_on_launch = true
 
@@ -37,7 +37,7 @@ resource "aws_subnet" "public_b" {
 
 resource "aws_subnet" "private_a" {
   vpc_id            = aws_vpc.main.id
-  cidr_block        = "10.0.11.0/24"
+  cidr_block        = var.private_subnet_a_cidr
   availability_zone = "us-east-1a"
 
   tags = { Name = "${var.project_name}-${var.environment}-private-1a" }
@@ -45,7 +45,7 @@ resource "aws_subnet" "private_a" {
 
 resource "aws_subnet" "private_b" {
   vpc_id            = aws_vpc.main.id
-  cidr_block        = "10.0.12.0/24"
+  cidr_block        = var.private_subnet_b_cidr
   availability_zone = "us-east-1b"
 
   tags = { Name = "${var.project_name}-${var.environment}-private-1b" }
@@ -86,8 +86,6 @@ resource "aws_route_table_association" "priv_b" {
   subnet_id      = aws_subnet.private_b.id
   route_table_id = aws_route_table.private_rt.id
 }
-
-# --- 4 SECURITY GROUPS EN CASCADA ---
 
 resource "aws_security_group" "alb_sg" {
   name        = "${var.project_name}-${var.environment}-alb-sg"
@@ -142,7 +140,7 @@ resource "aws_security_group" "bastion_sg" {
 
 resource "aws_security_group" "app_sg" {
   name        = "${var.project_name}-${var.environment}-app-sg"
-  description = "Trafico privado hacia microservicios y panel n8n"
+  description = "Trafico hacia los microservicios y el panel n8n"
   vpc_id      = aws_vpc.main.id
 
   ingress {
@@ -192,21 +190,14 @@ resource "aws_security_group" "app_sg" {
 
 resource "aws_security_group" "db_sg" {
   name        = "${var.project_name}-${var.environment}-db-sg"
-  description = "Acceso aislado a PostgreSQL y Redis"
+  description = "PostgreSQL de RDS solo desde las instancias de aplicacion"
   vpc_id      = aws_vpc.main.id
 
   ingress {
     from_port       = 5432
     to_port         = 5432
     protocol        = "tcp"
-    security_groups = [aws_security_group.app_sg.id, aws_security_group.bastion_sg.id]
-  }
-
-  ingress {
-    from_port       = 6379
-    to_port         = 6379
-    protocol        = "tcp"
-    security_groups = [aws_security_group.app_sg.id, aws_security_group.bastion_sg.id]
+    security_groups = [aws_security_group.app_sg.id]
   }
 
   egress {
