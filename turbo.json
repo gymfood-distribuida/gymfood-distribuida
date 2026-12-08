@@ -3,16 +3,39 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "inputs": ["src/**", "pom.xml", "package.json", "angular.json", "tsconfig*.json"],
+      "inputs": [
+        "src/**",
+        "App.tsx",
+        "index.ts",
+        "app.json",
+        "pom.xml",
+        "package.json",
+        "angular.json",
+        "tsconfig*.json"
+      ],
       "outputs": ["target/*.jar", "dist/**"]
     },
     "test": {
       "dependsOn": ["build"],
-      "inputs": ["src/**", "pom.xml", "package.json"],
-      "outputs": ["target/surefire-reports/**"]
+      "inputs": [
+        "src/**",
+        "App.tsx",
+        "vitest.config.*",
+        "pom.xml",
+        "package.json",
+        "tsconfig*.json"
+      ],
+      "outputs": ["target/surefire-reports/**", "coverage/**"]
     },
     "lint": {
       "dependsOn": ["^lint"],
+      "inputs": [
+        "src/**",
+        "App.tsx",
+        "index.ts",
+        "package.json",
+        "tsconfig*.json"
+      ],
       "outputs": []
     },
     "dev": {

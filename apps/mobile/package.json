@@ -1,0 +1,27 @@
+{
+  "name": "@gymfood/mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "dev": "expo start",
+    "build": "tsc --noEmit && node -e \"process.env.EXPO_NO_TELEMETRY='1'; require('child_process').execSync('npx expo export --platform web', {stdio:'inherit', env:process.env})\"",
+    "test": "vitest run",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@expo/metro-runtime": "~58.0.18",
+    "@react-native-async-storage/async-storage": "^3.1.1",
+    "expo": "~58.1.1",
+    "expo-status-bar": "~58.0.5",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-web": "^0.21.4"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

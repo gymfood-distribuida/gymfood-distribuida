@@ -50,18 +50,19 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-
 
-      - name: Unit Tests - Microservicios (Turborepo incremental)
+      - name: Unit Tests - Microservicios y Mobile (Turborepo incremental)
         env:
           N8N_WEBHOOK_URL: http://localhost:5678/webhook/gymfood-notificaciones
           N8N_WEBHOOK_TOKEN: test_token_ci
+          EXPO_NO_TELEMETRY: '1'
         run: |
           git config core.filemode false
           chmod +x services/*/mvnw
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             git rev-parse --verify origin/main >/dev/null 2>&1 || git fetch origin main:refs/remotes/origin/main
-            npx turbo run test --filter="...{./services/*}[origin/main]"
+            npx turbo run test --filter="...[origin/main]" --filter="!web-angular"
           else
-            npx turbo run test --filter="...{./services/*}[HEAD^1]"
+            npx turbo run test --filter="...[HEAD^1]" --filter="!web-angular"
           fi
 
       - name: Configurar Chrome Headless para Angular
