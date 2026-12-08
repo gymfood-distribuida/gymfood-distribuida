@@ -78,11 +78,7 @@ credentials.json
 Thumbs.db
 Desktop.ini
 .idea/
-**/.vscode/*
-!**/.vscode/extensions.json
-!**/.vscode/settings.json
-!**/.vscode/launch.json
-!**/.vscode/tasks.json
+**/.vscode/
 
 # ==========================================
 # LOGS / TEMPORARY FILES
