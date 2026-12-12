@@ -7,7 +7,6 @@ data "aws_ami" "amazon_linux" {
   }
 }
 
-# 1. Bastion Host en subred pública (usa la llave vockey de AWS Academy)
 resource "aws_instance" "bastion" {
   ami                         = data.aws_ami.amazon_linux.id
   instance_type               = "t3.micro"
@@ -19,7 +18,6 @@ resource "aws_instance" "bastion" {
   tags = { Name = "${var.project_name}-${var.environment}-bastion" }
 }
 
-# 2. Application Load Balancer (Multi-AZ público)
 resource "aws_lb" "main" {
   name               = "${var.project_name}-${var.environment}-alb"
   internal           = false
@@ -30,20 +28,35 @@ resource "aws_lb" "main" {
   tags = { Name = "${var.project_name}-${var.environment}-alb" }
 }
 
-# 3. Target Group principal (puerto 8080 para web-angular)
-resource "aws_lb_target_group" "api_tg" {
-  name     = "${var.project_name}-${var.environment}-api-tg"
-  port     = 8080
+resource "aws_lb_target_group" "auth" {
+  name     = "${var.project_name}-${var.environment}-auth-tg"
+  port     = 8081
   protocol = "HTTP"
   vpc_id   = var.vpc_id
 
   health_check {
-    path                = "/"
-    interval            = 15
+    path                = "/actuator/health"
+    interval            = 30
     timeout             = 5
     healthy_threshold   = 2
     unhealthy_threshold = 3
-    matcher             = "200-404"
+    matcher             = "200"
+  }
+}
+
+resource "aws_lb_target_group" "notifications" {
+  name     = "${var.project_name}-${var.environment}-ntf-tg"
+  port     = 8088
+  protocol = "HTTP"
+  vpc_id   = var.vpc_id
+
+  health_check {
+    path                = "/actuator/health"
+    interval            = 30
+    timeout             = 5
+    healthy_threshold   = 2
+    unhealthy_threshold = 3
+    matcher             = "200"
   }
 }
 
@@ -53,16 +66,52 @@ resource "aws_lb_listener" "http" {
   protocol          = "HTTP"
 
   default_action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.api_tg.arn
+    type = "fixed-response"
+    fixed_response {
+      content_type = "application/json"
+      message_body = "{\"service\":\"gymfood-api\"}"
+      status_code  = "200"
+    }
   }
 }
 
-# 4. Launch Template con Docker + Docker Compose + Buildx + 20GB disco
+# Expone /api/auth/* y /api/admin/* en el ALB; /api/internal/* queda restringido a la red interna Docker
+resource "aws_lb_listener_rule" "auth" {
+  listener_arn = aws_lb_listener.http.arn
+  priority     = 10
+
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.auth.arn
+  }
+
+  condition {
+    path_pattern {
+      values = ["/api/auth", "/api/auth/*", "/api/admin", "/api/admin/*"]
+    }
+  }
+}
+
+resource "aws_lb_listener_rule" "notifications" {
+  listener_arn = aws_lb_listener.http.arn
+  priority     = 20
+
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.notifications.arn
+  }
+
+  condition {
+    path_pattern {
+      values = ["/api/notifications", "/api/notifications/*"]
+    }
+  }
+}
+
 resource "aws_launch_template" "app_lt" {
   name_prefix   = "${var.project_name}-${var.environment}-lt-"
   image_id      = data.aws_ami.amazon_linux.id
-  instance_type = "t3.medium"
+  instance_type = var.instance_type
   key_name      = "vockey"
 
   vpc_security_group_ids = [var.app_sg_id]
@@ -79,30 +128,23 @@ resource "aws_launch_template" "app_lt" {
     name = "LabInstanceProfile"
   }
 
-  user_data = base64encode(<<-SCRIPT
-    #!/bin/bash
-    dnf update -y
-    dnf install -y docker git
-    systemctl enable --now docker
-    usermod -aG docker ec2-user
-
-    mkdir -p /usr/local/lib/docker/cli-plugins
-    curl -SL https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64 -o /usr/local/lib/docker/cli-plugins/docker-compose
-    curl -SL https://github.com/docker/buildx/releases/download/v0.19.3/buildx-v0.19.3.linux-amd64 -o /usr/local/lib/docker/cli-plugins/docker-buildx
-    chmod +x /usr/local/lib/docker/cli-plugins/docker-compose /usr/local/lib/docker/cli-plugins/docker-buildx
-
-    TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")
-    PUBLIC_IP=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/public-ipv4)
-
-    cd /home/ec2-user
-    git clone -b ${var.environment == "prod" ? "main" : var.environment} https://github.com/gymfood-distribuida/gymfood-distribuida.git
-    cd gymfood-distribuida
-
-    printf "POSTGRES_DB=gymfood_auth\nPOSTGRES_USER=gymfood_user\nPOSTGRES_PASSWORD=gymfood_pass\nPUBLIC_URL=http://%s:5678\nN8N_WEBHOOK_URL=http://n8n:5678/webhook/gymfood-notificaciones\nN8N_WEBHOOK_TOKEN=gf_sec_2026_89a7f6d5c4b3a2e1\n" "$PUBLIC_IP" > .env
-
-    docker compose up -d --build
-  SCRIPT
-  )
+  user_data = base64encode(templatefile("${path.module}/user_data.sh.tpl", {
+    aws_region           = var.aws_region
+    registry             = split("/", var.auth_image)[0]
+    auth_image           = var.auth_image
+    notifications_image  = var.notifications_image
+    db_host              = var.db_host
+    db_port              = var.db_port
+    db_name              = var.db_name
+    db_username          = var.db_username
+    db_password          = var.db_password
+    n8n_token            = var.n8n_webhook_token
+    cognito_user_pool_id = var.cognito_user_pool_id
+    cognito_issuer_uri   = var.cognito_issuer_uri
+    frontend_invite_url  = "${var.frontend_website_url}/invitation/accept"
+    root_admin_email     = var.root_admin_email
+    internal_service_key = var.internal_service_key
+  }))
 
   tag_specifications {
     resource_type = "instance"
@@ -110,16 +152,15 @@ resource "aws_launch_template" "app_lt" {
   }
 }
 
-# 5. Auto Scaling Group (Health check EC2 con 10 min de gracia para el build de Docker)
 resource "aws_autoscaling_group" "app_asg" {
   name                      = "${var.project_name}-${var.environment}-asg"
-  desired_capacity          = var.min_size
+  desired_capacity          = var.desired_capacity
   min_size                  = var.min_size
   max_size                  = var.max_size
   vpc_zone_identifier       = var.public_subnet_ids
-  target_group_arns         = [aws_lb_target_group.api_tg.arn]
+  target_group_arns         = [aws_lb_target_group.auth.arn, aws_lb_target_group.notifications.arn]
   health_check_type         = "EC2"
-  health_check_grace_period = 600
+  health_check_grace_period = 400
 
   launch_template {
     id      = aws_launch_template.app_lt.id
