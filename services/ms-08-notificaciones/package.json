@@ -1,0 +1,9 @@
+{
+  "name": "@gymfood/ms-08-notificaciones",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "build": "node -e \"require('child_process').execSync(process.platform === 'win32' ? 'mvnw.cmd clean package -DskipTests' : './mvnw clean package -DskipTests', {stdio: 'inherit'})\"",
+    "test": "node -e \"require('child_process').execSync(process.platform === 'win32' ? 'mvnw.cmd test' : './mvnw test', {stdio: 'inherit'})\""
+  }
+}
