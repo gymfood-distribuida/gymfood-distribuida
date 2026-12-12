@@ -75,6 +75,7 @@ resource "aws_lb_listener" "http" {
   }
 }
 
+# Expone /api/auth/* y /api/admin/* en el ALB; /api/internal/* queda restringido a la red interna Docker
 resource "aws_lb_listener_rule" "auth" {
   listener_arn = aws_lb_listener.http.arn
   priority     = 10
@@ -86,7 +87,7 @@ resource "aws_lb_listener_rule" "auth" {
 
   condition {
     path_pattern {
-      values = ["/api/auth", "/api/auth/*"]
+      values = ["/api/auth", "/api/auth/*", "/api/admin", "/api/admin/*"]
     }
   }
 }
@@ -128,16 +129,21 @@ resource "aws_launch_template" "app_lt" {
   }
 
   user_data = base64encode(templatefile("${path.module}/user_data.sh.tpl", {
-    aws_region          = var.aws_region
-    registry            = split("/", var.auth_image)[0]
-    auth_image          = var.auth_image
-    notifications_image = var.notifications_image
-    db_host             = var.db_host
-    db_port             = var.db_port
-    db_name             = var.db_name
-    db_username         = var.db_username
-    db_password         = var.db_password
-    n8n_token           = var.n8n_webhook_token
+    aws_region           = var.aws_region
+    registry             = split("/", var.auth_image)[0]
+    auth_image           = var.auth_image
+    notifications_image  = var.notifications_image
+    db_host              = var.db_host
+    db_port              = var.db_port
+    db_name              = var.db_name
+    db_username          = var.db_username
+    db_password          = var.db_password
+    n8n_token            = var.n8n_webhook_token
+    cognito_user_pool_id = var.cognito_user_pool_id
+    cognito_issuer_uri   = var.cognito_issuer_uri
+    frontend_invite_url  = "${var.frontend_website_url}/invitation/accept"
+    root_admin_email     = var.root_admin_email
+    internal_service_key = var.internal_service_key
   }))
 
   tag_specifications {

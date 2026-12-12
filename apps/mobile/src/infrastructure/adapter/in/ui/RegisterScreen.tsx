@@ -23,10 +23,11 @@ export interface RegisterScreenProps {
   onNavigateToLogin: () => void;
 }
 
-const ROLE_LABELS: Record<UserRole, string> = {
-  CLIENTE: 'CLIENTE (Atleta)',
-  JEFE: 'JEFE (Operación)',
-  ADMIN: 'ADMIN (Panel)'
+const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
+  CLIENTE: 'Atleta / Comprador GymFood',
+  EMPLEADO: 'Operación de tienda y atención',
+  JEFE: 'Operación y control de pedidos',
+  ADMIN: 'Administración y auditoría global'
 };
 
 export function RegisterScreen({
@@ -69,23 +70,24 @@ export function RegisterScreen({
 
   return (
     <ScrollView
+      style={styles.scroll}
       contentContainerStyle={styles.scrollContent}
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.headerCard}>
-        <Text style={styles.brandText}>
-          GYM<Text style={styles.brandRed}>FOOD</Text>
-        </Text>
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>ALTA EN MS-01 + EVENTO N8N</Text>
+        </View>
         <Text style={styles.headerTitle}>CREA TU CUENTA DE ATLETA</Text>
         <Text style={styles.headerSubtitle}>
-          Registro en MS-01 Auth con emisión automática de bienvenida hacia MS-08
-          + n8n.
+          Al activar tu cuenta se emite tu JWT y se dispara tu notificación de
+          bienvenida en MS-08.
         </Text>
       </View>
 
       <View style={styles.envCard}>
         <View style={styles.envInfo}>
-          <Text style={styles.envTitle}>ENTORNO: {endpointLabel.toUpperCase()}</Text>
+          <Text style={styles.envLabel}>ENTORNO: {endpointLabel.toUpperCase()}</Text>
           <Text style={styles.envUrl} numberOfLines={1}>
             {endpointUrl}
           </Text>
@@ -102,15 +104,15 @@ export function RegisterScreen({
       </View>
 
       <View style={styles.formCard}>
-        <View style={styles.tabRow}>
+        <View style={styles.segmentedTabs}>
           <Pressable
             onPress={onNavigateToLogin}
-            style={styles.tab}
+            style={styles.tabItem}
             accessibilityRole="button"
           >
             <Text style={styles.tabText}>INICIAR SESIÓN</Text>
           </Pressable>
-          <View style={[styles.tab, styles.tabActive]}>
+          <View style={[styles.tabItem, styles.tabItemActive]}>
             <Text style={[styles.tabText, styles.tabTextActive]}>
               CREAR CUENTA
             </Text>
@@ -129,7 +131,7 @@ export function RegisterScreen({
             value={fullName}
             onChangeText={setFullName}
             placeholder="Ej. Esteban Paredes"
-            placeholderTextColor={GymFoodTheme.colors.zincMuted}
+            placeholderTextColor={GymFoodTheme.colors.muted}
             style={styles.input}
           />
         </View>
@@ -140,7 +142,7 @@ export function RegisterScreen({
             value={email}
             onChangeText={setEmail}
             placeholder="esteban@gymfood.com"
-            placeholderTextColor={GymFoodTheme.colors.zincMuted}
+            placeholderTextColor={GymFoodTheme.colors.muted}
             autoCapitalize="none"
             keyboardType="email-address"
             style={styles.input}
@@ -153,7 +155,7 @@ export function RegisterScreen({
             value={password}
             onChangeText={setPassword}
             placeholder="Mínimo 6 caracteres"
-            placeholderTextColor={GymFoodTheme.colors.zincMuted}
+            placeholderTextColor={GymFoodTheme.colors.muted}
             secureTextEntry
             style={styles.input}
           />
@@ -161,28 +163,32 @@ export function RegisterScreen({
 
         <View style={styles.fieldGroup}>
           <Text style={styles.label}>ROL DE CUENTA</Text>
-          <View style={styles.roleRow}>
+          <View style={styles.roleSegmentedTrack}>
             {USER_ROLES.map((item) => {
               const selected = role === item;
               return (
                 <Pressable
                   key={item}
                   onPress={() => setRole(item)}
-                  style={[styles.roleChip, selected && styles.roleChipActive]}
+                  style={[
+                    styles.roleSegment,
+                    selected && styles.roleSegmentActive
+                  ]}
                   accessibilityRole="button"
                 >
                   <Text
                     style={[
-                      styles.roleChipText,
-                      selected && styles.roleChipTextActive
+                      styles.roleSegmentText,
+                      selected && styles.roleSegmentTextActive
                     ]}
                   >
-                    {ROLE_LABELS[item]}
+                    {item}
                   </Text>
                 </Pressable>
               );
             })}
           </View>
+          <Text style={styles.roleHint}>{ROLE_DESCRIPTIONS[role]}</Text>
         </View>
 
         <Pressable
@@ -207,8 +213,8 @@ export function RegisterScreen({
 
         <View style={styles.infoNote}>
           <Text style={styles.infoNoteText}>
-            Al registrarte se invocará automáticamente MS-08 para despachar tu
-            notificación de bienvenida hacia n8n.
+            El registro publica el evento USER_REGISTERED hacia MS-08 para su
+            despacho automático en n8n.
           </Text>
         </View>
       </View>
@@ -217,30 +223,42 @@ export function RegisterScreen({
 }
 
 const styles = StyleSheet.create({
+  scroll: {
+    flex: 1,
+    backgroundColor: GymFoodTheme.colors.appBg
+  },
   scrollContent: {
     padding: 16,
-    gap: 14
+    gap: 14,
+    paddingBottom: 28
   },
   headerCard: {
-    backgroundColor: GymFoodTheme.colors.black,
-    borderRadius: GymFoodTheme.radius.md,
-    padding: 18
+    backgroundColor: GymFoodTheme.colors.card,
+    borderWidth: 1,
+    borderColor: GymFoodTheme.colors.border,
+    borderLeftWidth: 4,
+    borderLeftColor: GymFoodTheme.colors.red,
+    borderRadius: GymFoodTheme.radius.lg,
+    padding: 18,
+    gap: 8
   },
-  brandText: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: GymFoodTheme.colors.white,
-    letterSpacing: 1,
-    marginBottom: 8
+  badge: {
+    alignSelf: 'flex-start',
+    backgroundColor: GymFoodTheme.colors.emeraldBg,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: GymFoodTheme.radius.sm
   },
-  brandRed: {
-    color: GymFoodTheme.colors.red
+  badgeText: {
+    color: GymFoodTheme.colors.emerald,
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.5
   },
   headerTitle: {
     color: GymFoodTheme.colors.white,
     fontSize: 20,
-    fontWeight: '800',
-    marginBottom: 4
+    fontWeight: '900'
   },
   headerSubtitle: {
     color: GymFoodTheme.colors.zincLight,
@@ -248,7 +266,7 @@ const styles = StyleSheet.create({
     lineHeight: 17
   },
   envCard: {
-    backgroundColor: GymFoodTheme.colors.white,
+    backgroundColor: GymFoodTheme.colors.card,
     borderWidth: 1,
     borderColor: GymFoodTheme.colors.border,
     borderRadius: GymFoodTheme.radius.md,
@@ -261,65 +279,72 @@ const styles = StyleSheet.create({
   envInfo: {
     flex: 1
   },
-  envTitle: {
+  envLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: GymFoodTheme.colors.text
+    color: GymFoodTheme.colors.text,
+    marginBottom: 2
   },
   envUrl: {
     fontSize: 11,
     color: GymFoodTheme.colors.muted
   },
   envButton: {
+    backgroundColor: GymFoodTheme.colors.cardElevated,
     borderWidth: 1,
-    borderColor: GymFoodTheme.colors.black,
+    borderColor: GymFoodTheme.colors.border,
     borderRadius: GymFoodTheme.radius.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 6
+    paddingHorizontal: 11,
+    paddingVertical: 7
   },
   envButtonText: {
     fontSize: 11,
     fontWeight: '700',
-    color: GymFoodTheme.colors.black
+    color: GymFoodTheme.colors.white
   },
   formCard: {
-    backgroundColor: GymFoodTheme.colors.white,
+    backgroundColor: GymFoodTheme.colors.card,
     borderWidth: 1,
     borderColor: GymFoodTheme.colors.border,
-    borderRadius: GymFoodTheme.radius.md,
-    padding: 20,
+    borderRadius: GymFoodTheme.radius.lg,
+    padding: 18,
     gap: 14
   },
-  tabRow: {
+  segmentedTabs: {
     flexDirection: 'row',
-    borderBottomWidth: 2,
-    borderBottomColor: GymFoodTheme.colors.border
+    backgroundColor: GymFoodTheme.colors.appBg,
+    borderRadius: GymFoodTheme.radius.md,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: GymFoodTheme.colors.border
   },
-  tab: {
+  tabItem: {
     flex: 1,
-    paddingVertical: 10,
+    paddingVertical: 9,
     alignItems: 'center',
-    borderBottomWidth: 3,
-    borderBottomColor: 'transparent'
+    borderRadius: GymFoodTheme.radius.sm
   },
-  tabActive: {
-    borderBottomColor: GymFoodTheme.colors.red
+  tabItemActive: {
+    backgroundColor: GymFoodTheme.colors.red
   },
   tabText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
-    color: GymFoodTheme.colors.muted
+    color: GymFoodTheme.colors.muted,
+    letterSpacing: 0.4
   },
   tabTextActive: {
-    color: GymFoodTheme.colors.black
+    color: GymFoodTheme.colors.white
   },
   errorBanner: {
     backgroundColor: GymFoodTheme.colors.redBg,
-    padding: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(217, 30, 42, 0.45)',
+    padding: 11,
     borderRadius: GymFoodTheme.radius.sm
   },
   errorText: {
-    color: GymFoodTheme.colors.redText,
+    color: GymFoodTheme.colors.redSoftText,
     fontSize: 12,
     fontWeight: '600'
   },
@@ -327,49 +352,56 @@ const styles = StyleSheet.create({
     gap: 6
   },
   label: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: GymFoodTheme.colors.text
+    fontSize: 10,
+    fontWeight: '800',
+    color: GymFoodTheme.colors.zincLight,
+    letterSpacing: 0.5
   },
   input: {
     borderWidth: 1,
     borderColor: GymFoodTheme.colors.border,
     borderRadius: GymFoodTheme.radius.sm,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 11,
     fontSize: 14,
-    color: GymFoodTheme.colors.text,
-    backgroundColor: GymFoodTheme.colors.white
+    color: GymFoodTheme.colors.white,
+    backgroundColor: GymFoodTheme.colors.cardElevated
   },
-  roleRow: {
+  roleSegmentedTrack: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8
-  },
-  roleChip: {
+    backgroundColor: GymFoodTheme.colors.appBg,
+    borderRadius: GymFoodTheme.radius.md,
     borderWidth: 1,
     borderColor: GymFoodTheme.colors.border,
+    padding: 4,
+    gap: 4
+  },
+  roleSegment: {
+    flex: 1,
+    paddingVertical: 9,
     borderRadius: GymFoodTheme.radius.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    backgroundColor: GymFoodTheme.colors.bg
+    alignItems: 'center'
   },
-  roleChipActive: {
-    borderColor: GymFoodTheme.colors.red,
-    backgroundColor: GymFoodTheme.colors.black
+  roleSegmentActive: {
+    backgroundColor: GymFoodTheme.colors.red
   },
-  roleChipText: {
+  roleSegmentText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: GymFoodTheme.colors.text
+    fontWeight: '800',
+    color: GymFoodTheme.colors.muted,
+    letterSpacing: 0.4
   },
-  roleChipTextActive: {
+  roleSegmentTextActive: {
     color: GymFoodTheme.colors.white
+  },
+  roleHint: {
+    fontSize: 11,
+    color: GymFoodTheme.colors.muted
   },
   submitButton: {
     backgroundColor: GymFoodTheme.colors.red,
     borderRadius: GymFoodTheme.radius.sm,
-    paddingVertical: 13,
+    paddingVertical: 14,
     alignItems: 'center',
     marginTop: 4
   },
@@ -388,9 +420,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5
   },
   infoNote: {
-    backgroundColor: GymFoodTheme.colors.bg,
-    padding: 10,
-    borderRadius: GymFoodTheme.radius.sm
+    backgroundColor: GymFoodTheme.colors.cardElevated,
+    borderRadius: GymFoodTheme.radius.sm,
+    padding: 10
   },
   infoNoteText: {
     fontSize: 11,

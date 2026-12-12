@@ -7,9 +7,10 @@ import { UserSession } from '../domain/model/UserSession';
 
 describe('Domain Models', () => {
   describe('UserRole', () => {
-    it('normaliza roles válidos y usa CLIENTE por defecto si está vacío', () => {
+    it('normaliza roles válidos incluyendo EMPLEADO y usa CLIENTE por defecto si está vacío', () => {
       expect(parseUserRole(undefined)).toBe('CLIENTE');
       expect(parseUserRole('   ')).toBe('CLIENTE');
+      expect(parseUserRole('empleado')).toBe('EMPLEADO');
       expect(parseUserRole('jefe')).toBe('JEFE');
       expect(parseUserRole('admin')).toBe('ADMIN');
     });
@@ -70,13 +71,13 @@ describe('Domain Models', () => {
         token: 'jwt-abc-123',
         email: 'ana@gymfood.com',
         fullName: 'Ana Pérez',
-        role: 'JEFE'
+        role: 'EMPLEADO'
       });
 
       expect(session.token).toBe('jwt-abc-123');
       expect(session.email).toBe('ana@gymfood.com');
       expect(session.fullName).toBe('Ana Pérez');
-      expect(session.role).toBe('JEFE');
+      expect(session.role).toBe('EMPLEADO');
     });
 
     it('falla si falta el token JWT', () => {

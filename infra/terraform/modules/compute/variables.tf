@@ -21,4 +21,24 @@ variable "db_password" {
   type      = string
   sensitive = true
 }
-variable "n8n_webhook_token" { default = "gf_sec_2026_89a7f6d5c4b3a2e1" }
+variable "n8n_webhook_token" {
+  type      = string
+  sensitive = true
+}
+variable "cognito_user_pool_id" {
+  type = string
+}
+variable "cognito_issuer_uri" {
+  type = string
+}
+variable "frontend_website_url" {
+  type = string
+}
+variable "root_admin_email" {
+  type      = string
+  sensitive = true
+}
+variable "internal_service_key" {
+  type      = string
+  sensitive = true
+}

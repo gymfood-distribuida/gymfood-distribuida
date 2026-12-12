@@ -1,11 +1,20 @@
 export type ApiEnvironment = 'local' | 'cloud';
 
+export interface CognitoMobileConfig {
+  readonly region: string;
+  readonly userPoolId: string;
+  readonly clientId: string;
+  readonly hostedUiDomain: string;
+  readonly redirectUri: string;
+}
+
 export interface ApiEndpoints {
   readonly environment: ApiEnvironment;
   readonly label: string;
   readonly authBaseUrl: string;
   readonly notificationsBaseUrl: string;
   readonly isConfigured: boolean;
+  readonly cognito: CognitoMobileConfig;
 }
 
 export interface ApiEndpointStrategy {
@@ -16,6 +25,14 @@ export interface ApiEndpointStrategy {
 export interface ApiEndpointProvider {
   getEndpoints(): ApiEndpoints;
 }
+
+const DEFAULT_COGNITO_CONFIG: CognitoMobileConfig = {
+  region: 'us-east-1',
+  userPoolId: 'us-east-1_tpDmSufWT',
+  clientId: 'ivtlnhmabajs4dn8ace1t4grs',
+  hostedUiDomain: 'https://gymfood-qa-171078600470.auth.us-east-1.amazoncognito.com',
+  redirectUri: 'gymfood://callback'
+};
 
 function normalizeServiceUrl(rawUrl: string, apiSuffix: string): string {
   const trimmed = rawUrl.trim().replace(/\/+$/, '');
@@ -34,7 +51,8 @@ export class LocalApiEndpointStrategy implements ApiEndpointStrategy {
       label: 'Local (Docker / localhost)',
       authBaseUrl: 'http://localhost:8081/api/auth',
       notificationsBaseUrl: 'http://localhost:8088/api/notifications',
-      isConfigured: true
+      isConfigured: true,
+      cognito: DEFAULT_COGNITO_CONFIG
     };
   }
 }
@@ -42,9 +60,10 @@ export class LocalApiEndpointStrategy implements ApiEndpointStrategy {
 export interface CloudEnvSource {
   EXPO_PUBLIC_AUTH_URL?: string;
   EXPO_PUBLIC_NOTIFICATIONS_URL?: string;
+  EXPO_PUBLIC_COGNITO_REDIRECT_URI?: string;
 }
 
-const DEFAULT_ALB_PLACEHOLDER = 'https://gymfood-alb.us-east-1.elb.amazonaws.com';
+const DEFAULT_ALB_PLACEHOLDER = 'http://gymfood-qa-alb-833911226.us-east-1.elb.amazonaws.com';
 
 export class CloudAwsApiEndpointStrategy implements ApiEndpointStrategy {
   readonly environment: ApiEnvironment = 'cloud';
@@ -59,6 +78,11 @@ export class CloudAwsApiEndpointStrategy implements ApiEndpointStrategy {
       this.envSource?.EXPO_PUBLIC_NOTIFICATIONS_URL ??
       (typeof process !== 'undefined'
         ? process.env?.EXPO_PUBLIC_NOTIFICATIONS_URL
+        : undefined);
+    const redirectOverride =
+      this.envSource?.EXPO_PUBLIC_COGNITO_REDIRECT_URI ??
+      (typeof process !== 'undefined'
+        ? process.env?.EXPO_PUBLIC_COGNITO_REDIRECT_URI
         : undefined);
 
     const hasAuth = Boolean(authEnv && authEnv.trim().length > 0);
@@ -75,7 +99,11 @@ export class CloudAwsApiEndpointStrategy implements ApiEndpointStrategy {
         hasNotif ? notifEnv! : DEFAULT_ALB_PLACEHOLDER,
         '/api/notifications'
       ),
-      isConfigured: hasAuth && hasNotif
+      isConfigured: hasAuth && hasNotif,
+      cognito: {
+        ...DEFAULT_COGNITO_CONFIG,
+        redirectUri: redirectOverride?.trim() || DEFAULT_COGNITO_CONFIG.redirectUri
+      }
     };
   }
 }

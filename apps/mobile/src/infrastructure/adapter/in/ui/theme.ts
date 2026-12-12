@@ -1,27 +1,35 @@
+/**
+ * Tokens de diseño GymFood Mobile alineados con el branding oficial de `apps/web-angular`
+ * (--gf-black #111111, --gf-dark #18181b, --gf-red #d91e2a, --gf-green #16a34a, --gf-yellow #facc15)
+ * adaptados a una interfaz móvil dark-mode deportiva.
+ */
 export const GymFoodTheme = {
   colors: {
-    black: '#111111',
-    dark: '#18181b',
-    red: '#d91e2a',
-    redHover: '#b81620',
-    bg: '#f4f4f5',
-    white: '#ffffff',
-    border: '#e4e4e7',
-    text: '#111111',
-    muted: '#52525b',
-    zincLight: '#d4d4d8',
-    zincMuted: '#a1a1aa',
-    green: '#16a34a',
-    greenBg: '#dcfce7',
-    greenText: '#15803d',
-    yellow: '#facc15',
-    yellowText: '#713f12',
-    redBg: '#fee2e2',
-    redText: '#991b1b'
+    outerBackdrop: '#090B0E',
+    appBg: '#0F1115',
+    brandBlack: '#111111',
+    card: '#171A21',
+    cardElevated: '#1E222B',
+    border: '#27272A',
+    red: '#D91E2A',
+    redHover: '#B81620',
+    redBg: 'rgba(217, 30, 42, 0.16)',
+    redSoftText: '#FCA5A5',
+    green: '#16A34A',
+    emerald: '#10B981',
+    emeraldBg: 'rgba(16, 185, 129, 0.15)',
+    yellow: '#FACC15',
+    yellowBg: 'rgba(250, 204, 21, 0.15)',
+    white: '#FFFFFF',
+    text: '#F4F4F5',
+    zincLight: '#D4D4D8',
+    muted: '#A1A1AA'
   },
   radius: {
-    sm: 4,
-    md: 6,
-    lg: 10
+    sm: 6,
+    md: 10,
+    lg: 14,
+    phone: 28,
+    pill: 999
   }
 } as const;

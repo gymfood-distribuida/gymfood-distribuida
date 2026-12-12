@@ -1,5 +1,6 @@
 package com.gymfood.notifications.domain.port.out;
 
+import com.gymfood.notifications.domain.model.InvitationMessage;
 import com.gymfood.notifications.domain.model.NotificationMessage;
 
 /**
@@ -8,4 +9,6 @@ import com.gymfood.notifications.domain.model.NotificationMessage;
  */
 public interface WebhookPort {
     String send(NotificationMessage message);
+
+    String sendInvitation(InvitationMessage invitation);
 }

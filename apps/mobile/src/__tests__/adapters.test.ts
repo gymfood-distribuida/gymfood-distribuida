@@ -14,6 +14,7 @@ import { UserSession } from '../domain/model/UserSession';
 import { ApiEndpointContext } from '../infrastructure/adapter/out/config/ApiEndpointStrategy';
 import { AuthHttpAdapter } from '../infrastructure/adapter/out/http/AuthHttpAdapter';
 import { NotificationHttpAdapter } from '../infrastructure/adapter/out/http/NotificationHttpAdapter';
+import { createCognitoPkceRequest } from '../infrastructure/adapter/out/http/PkceCrypto';
 import { createTraceparent } from '../infrastructure/adapter/out/http/TraceContext';
 import {
   KeyValueStorageDriver,
@@ -22,18 +23,28 @@ import {
 
 describe('Infrastructure Adapters', () => {
   describe('ApiEndpointStrategy', () => {
-    it('alterna limpiamente entre entorno Local y Nube AWS (ALB)', () => {
+    it('alterna limpiamente entre entorno Local y Nube AWS (ALB) con configuración Cognito PKCE', () => {
       const context = new ApiEndpointContext('local', {
         EXPO_PUBLIC_AUTH_URL: 'https://alb-prod.gymfood.aws',
         EXPO_PUBLIC_NOTIFICATIONS_URL: 'https://alb-prod.gymfood.aws/api/notifications'
       });
+
+      const expectedCognito = {
+        region: 'us-east-1',
+        userPoolId: 'us-east-1_tpDmSufWT',
+        clientId: 'ivtlnhmabajs4dn8ace1t4grs',
+        hostedUiDomain:
+          'https://gymfood-qa-171078600470.auth.us-east-1.amazoncognito.com',
+        redirectUri: 'gymfood://callback'
+      };
 
       expect(context.getEndpoints()).toEqual({
         environment: 'local',
         label: 'Local (Docker / localhost)',
         authBaseUrl: 'http://localhost:8081/api/auth',
         notificationsBaseUrl: 'http://localhost:8088/api/notifications',
-        isConfigured: true
+        isConfigured: true,
+        cognito: expectedCognito
       });
 
       context.setEnvironment('cloud');
@@ -42,15 +53,33 @@ describe('Infrastructure Adapters', () => {
         label: 'Nube AWS (ALB)',
         authBaseUrl: 'https://alb-prod.gymfood.aws/api/auth',
         notificationsBaseUrl: 'https://alb-prod.gymfood.aws/api/notifications',
-        isConfigured: true
+        isConfigured: true,
+        cognito: expectedCognito
       });
     });
   });
 
-  describe('TraceContext & HTTP Adapters', () => {
+  describe('TraceContext, PKCE & HTTP Adapters', () => {
     it('genera cabeceras W3C traceparent válidas', () => {
       const traceparent = createTraceparent();
       expect(traceparent).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
+    });
+
+    it('genera solicitud PKCE S256 válida para AWS Cognito', async () => {
+      const context = new ApiEndpointContext('cloud');
+      const { cognito } = context.getEndpoints();
+      const pkce = await createCognitoPkceRequest(cognito);
+
+      expect(pkce.codeVerifier.length).toBeGreaterThanOrEqual(43);
+      expect(pkce.codeChallenge.length).toBeGreaterThanOrEqual(43);
+      expect(pkce.authorizeUrl).toContain(
+        'https://gymfood-qa-171078600470.auth.us-east-1.amazoncognito.com/oauth2/authorize'
+      );
+      expect(pkce.authorizeUrl).toContain('client_id=ivtlnhmabajs4dn8ace1t4grs');
+      expect(pkce.authorizeUrl).toContain('code_challenge_method=S256');
+      expect(pkce.authorizeUrl).toContain(
+        `redirect_uri=${encodeURIComponent('gymfood://callback')}`
+      );
     });
 
     it('AuthHttpAdapter envía payload JSON y traceparent hacia MS-01 Auth', async () => {
@@ -103,6 +132,86 @@ describe('Infrastructure Adapters', () => {
           })
         })
       );
+    });
+
+    it('AuthHttpAdapter.exchangeCognitoCode intercambia PKCE, sincroniza perfil y resuelve rol desde /api/auth/me', async () => {
+      const endpoints = new ApiEndpointContext('cloud', {
+        EXPO_PUBLIC_AUTH_URL: 'https://alb.gymfood.aws',
+        EXPO_PUBLIC_NOTIFICATIONS_URL: 'https://alb.gymfood.aws/api/notifications'
+      });
+
+      let meCallCount = 0;
+      const fakeIdTokenPayload = btoa(
+        JSON.stringify({ email: 'atleta@gymfood.com', name: 'Carlos Vega' })
+      )
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/g, '');
+      const fakeIdToken = `hdr.${fakeIdTokenPayload}.sig`;
+
+      const fetchMock = vi.fn(async (url: string) => {
+        if (url.endsWith('/oauth2/token')) {
+          return new Response(
+            JSON.stringify({
+              access_token: 'cognito-access-jwt',
+              id_token: fakeIdToken
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.endsWith('/api/auth/me')) {
+          meCallCount += 1;
+          if (meCallCount === 1) {
+            return new Response(
+              JSON.stringify({
+                sub: 'sub-123',
+                email: 'atleta@gymfood.com',
+                role: 'UNSYNCED_CLIENT',
+                tokenVersion: 0,
+                synced: false
+              }),
+              { status: 200 }
+            );
+          }
+          return new Response(
+            JSON.stringify({
+              sub: 'sub-123',
+              email: 'atleta@gymfood.com',
+              role: 'CLIENTE',
+              tokenVersion: 1,
+              synced: true
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.endsWith('/api/auth/sync-profile')) {
+          return new Response(
+            JSON.stringify({
+              id: 10,
+              email: 'atleta@gymfood.com',
+              fullName: 'Carlos Vega',
+              role: 'CLIENTE',
+              status: 'ACTIVE'
+            }),
+            { status: 200 }
+          );
+        }
+        return new Response('Not Found', { status: 404 });
+      });
+
+      const adapter = new AuthHttpAdapter(endpoints, fetchMock);
+      const sessionDto = await adapter.exchangeCognitoCode({
+        code: 'code-abc',
+        codeVerifier: 'verifier-abc'
+      });
+
+      expect(sessionDto).toEqual({
+        token: 'cognito-access-jwt',
+        email: 'atleta@gymfood.com',
+        fullName: 'Carlos Vega',
+        role: 'CLIENTE'
+      });
+      expect(meCallCount).toBe(2);
     });
 
     it('AuthHttpAdapter propaga mensaje de error devuelto por MS-01', async () => {

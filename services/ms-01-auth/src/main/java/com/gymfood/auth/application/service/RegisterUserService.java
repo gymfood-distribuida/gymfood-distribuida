@@ -4,6 +4,7 @@ import com.gymfood.auth.domain.event.DomainEvent;
 import com.gymfood.auth.domain.event.UserRegisteredEvent;
 import com.gymfood.auth.domain.exception.EmailAlreadyRegisteredException;
 import com.gymfood.auth.domain.model.User;
+import com.gymfood.auth.domain.model.UserRole;
 import com.gymfood.auth.domain.port.in.AuthResult;
 import com.gymfood.auth.domain.port.in.RegisterCommand;
 import com.gymfood.auth.domain.port.in.RegisterUserUseCase;
@@ -15,13 +16,8 @@ import com.gymfood.auth.domain.port.out.UserRepositoryPort;
 import java.util.List;
 
 /**
- * Caso de uso de registro de usuarios.
- * <ul>
- *   <li>SOLID (SRP): su única responsabilidad es coordinar el alta de usuarios.</li>
- *   <li>SOLID (DIP): depende únicamente de puertos ({@link UserRepositoryPort}, {@link PasswordEncoderPort}, {@link TokenProviderPort}).</li>
- *   <li>Observer / Event Publisher + Strategy (SOLID: OCP): publica {@link UserRegisteredEvent} recorriendo las
- *       estrategias {@link EventDispatchStrategy} registradas, permitiendo agregar nuevos canales sin modificar esta clase.</li>
- * </ul>
+ * Caso de uso de registro público. Solo admite el rol CLIENTE;
+ * los roles privilegiados (JEFE, EMPLEADO) se aprovisionan mediante invitación firmada.
  */
 public final class RegisterUserService implements RegisterUserUseCase {
 
@@ -44,12 +40,18 @@ public final class RegisterUserService implements RegisterUserUseCase {
 
     @Override
     public AuthResult register(RegisterCommand command) {
-        if (users.existsByEmail(command.email())) {
-            throw new EmailAlreadyRegisteredException();
+        UserRole requestedRole = UserRole.from(command.role());
+        if (requestedRole != UserRole.CLIENTE) {
+            throw new IllegalArgumentException("El registro público solo permite el rol CLIENTE");
+        }
+
+        String normalizedEmail = User.normalizeEmail(command.email());
+        if (users.existsByEmail(normalizedEmail)) {
+            throw new EmailAlreadyRegisteredException("El correo ya está registrado");
         }
 
         String hash = passwords.encode(command.password());
-        User saved = users.save(User.createNew(command.fullName(), command.email(), hash, command.role()));
+        User saved = users.save(User.createNew(command.fullName(), normalizedEmail, hash, UserRole.CLIENTE.name()));
 
         UserRegisteredEvent event = new UserRegisteredEvent(
                 saved.email(),

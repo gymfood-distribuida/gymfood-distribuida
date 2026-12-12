@@ -2,6 +2,7 @@
   "expo": {
     "name": "GymFood Mobile",
     "slug": "gymfood-mobile",
+    "scheme": "gymfood",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",

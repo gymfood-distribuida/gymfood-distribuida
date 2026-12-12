@@ -1,11 +1,8 @@
 package com.gymfood.auth.domain.model;
 
-/**
- * Roles de cuenta. CLIENTE y JEFE son los roles de negocio pedidos por el dominio.
- * ADMIN se conserva porque el frontend actual lo envía para el panel del jefe.
- */
 public enum UserRole {
     CLIENTE,
+    EMPLEADO,
     JEFE,
     ADMIN;
 
@@ -18,5 +15,16 @@ public enum UserRole {
         } catch (IllegalArgumentException ex) {
             throw new IllegalArgumentException("Rol no soportado: " + raw);
         }
+    }
+
+    public boolean canInvite(UserRole target) {
+        if (target == null || target == ADMIN || target == CLIENTE) {
+            return false;
+        }
+        return switch (this) {
+            case ADMIN -> target == JEFE || target == EMPLEADO;
+            case JEFE -> target == EMPLEADO;
+            default -> false;
+        };
     }
 }

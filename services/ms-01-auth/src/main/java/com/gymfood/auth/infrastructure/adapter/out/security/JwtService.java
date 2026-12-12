@@ -1,5 +1,6 @@
 package com.gymfood.auth.infrastructure.adapter.out.security;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 
@@ -7,7 +8,6 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
-/** Firma JWT HS256. El caso de uso no usa esta clase: entra por {@code JwtTokenAdapter}. */
 public class JwtService {
 
     private final String secret;
@@ -19,13 +19,32 @@ public class JwtService {
     }
 
     public String generateToken(String email, String role) {
+        return generateToken(email, role, 1L, null);
+    }
+
+    public String generateToken(String email, String role, long tokenVersion, String sub) {
         SecretKey key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
-        return Jwts.builder()
+        var builder = Jwts.builder()
                 .subject(email)
+                .claim("email", email)
+                .claim("email_verified", true)
                 .claim("role", role)
+                .claim("token_version", tokenVersion)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expiration))
-                .signWith(key)
-                .compact();
+                .signWith(key);
+        if (sub != null && !sub.isBlank()) {
+            builder.claim("cognito_sub", sub);
+        }
+        return builder.compact();
+    }
+
+    public Claims parseAndVerify(String token) {
+        SecretKey key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        return Jwts.parser()
+                .verifyWith(key)
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
     }
 }

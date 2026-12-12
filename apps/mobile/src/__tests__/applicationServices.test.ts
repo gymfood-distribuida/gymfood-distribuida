@@ -28,7 +28,8 @@ describe('Application Services (Use Cases)', () => {
         fullName: 'Ana Pérez',
         role: 'ADMIN'
       })),
-      register: vi.fn()
+      register: vi.fn(),
+      exchangeCognitoCode: vi.fn()
     };
     const storage = createMemoryStorage();
     const service = new AuthApplicationService(authGateway, storage);
@@ -44,6 +45,35 @@ describe('Application Services (Use Cases)', () => {
     expect(await service.restoreSession()).toEqual(session);
   });
 
+  it('AuthApplicationService.loginWithCognitoCode intercambia PKCE y persiste sesión con rol autoritativo', async () => {
+    const authGateway: AuthGatewayPort = {
+      login: vi.fn(),
+      register: vi.fn(),
+      exchangeCognitoCode: vi.fn(async () => ({
+        token: 'cognito-access-jwt',
+        email: 'empleado@gymfood.com',
+        fullName: 'Camila Torres',
+        role: 'EMPLEADO'
+      }))
+    };
+    const storage = createMemoryStorage();
+    const service = new AuthApplicationService(authGateway, storage);
+
+    const session = await service.loginWithCognitoCode({
+      code: 'auth-code-123',
+      codeVerifier: 'verifier-xyz',
+      redirectUri: 'gymfood://callback'
+    });
+
+    expect(authGateway.exchangeCognitoCode).toHaveBeenCalledWith({
+      code: 'auth-code-123',
+      codeVerifier: 'verifier-xyz',
+      redirectUri: 'gymfood://callback'
+    });
+    expect(storage.save).toHaveBeenCalledWith(session);
+    expect(session.role).toBe('EMPLEADO');
+  });
+
   it('AuthApplicationService.register crea cuenta, guarda sesión y logout la limpia', async () => {
     const authGateway: AuthGatewayPort = {
       login: vi.fn(),
@@ -52,7 +82,8 @@ describe('Application Services (Use Cases)', () => {
         email: 'luis@gymfood.com',
         fullName: 'Luis Luna',
         role: 'JEFE'
-      }))
+      })),
+      exchangeCognitoCode: vi.fn()
     };
     const storage = createMemoryStorage();
     const service = new AuthApplicationService(authGateway, storage);

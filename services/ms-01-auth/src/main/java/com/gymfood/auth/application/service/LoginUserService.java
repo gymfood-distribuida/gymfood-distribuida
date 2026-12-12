@@ -9,20 +9,17 @@ import com.gymfood.auth.domain.port.out.PasswordEncoderPort;
 import com.gymfood.auth.domain.port.out.TokenProviderPort;
 import com.gymfood.auth.domain.port.out.UserRepositoryPort;
 
-/**
- * Caso de uso de autenticación de usuarios.
- * <ul>
- *   <li>SOLID (SRP): solo valida credenciales y emite el token JWT.</li>
- *   <li>SOLID (DIP): interactúa con persistencia, hash y firma JWT únicamente a través de puertos de salida.</li>
- * </ul>
- */
-public final class LoginUserService implements LoginUserUseCase {
+public class LoginUserService implements LoginUserUseCase {
 
     private final UserRepositoryPort users;
     private final PasswordEncoderPort passwords;
     private final TokenProviderPort tokens;
 
-    public LoginUserService(UserRepositoryPort users, PasswordEncoderPort passwords, TokenProviderPort tokens) {
+    public LoginUserService(
+            UserRepositoryPort users,
+            PasswordEncoderPort passwords,
+            TokenProviderPort tokens
+    ) {
         this.users = users;
         this.passwords = passwords;
         this.tokens = tokens;
@@ -30,9 +27,17 @@ public final class LoginUserService implements LoginUserUseCase {
 
     @Override
     public AuthResult login(LoginCommand command) {
-        User user = users.findByEmail(command.email())
-                .filter(found -> passwords.matches(command.password(), found.password()))
-                .orElseThrow(InvalidCredentialsException::new);
+        User user = users.findByEmail(User.normalizeEmail(command.email()))
+                .orElseThrow(() -> new InvalidCredentialsException("Credenciales inválidas"));
+
+        if (!user.isActive()) {
+            throw new InvalidCredentialsException("La cuenta se encuentra desactivada");
+        }
+
+        if (User.EXTERNAL_IDENTITY_PASSWORD_MARKER.equals(user.password())
+                || !passwords.matches(command.password(), user.password())) {
+            throw new InvalidCredentialsException("Credenciales inválidas");
+        }
 
         String token = tokens.generate(user.email(), user.role().name());
         return new AuthResult(token, user.email(), user.fullName(), user.role().name());

@@ -1,6 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import {
+  Platform,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions
+} from 'react-native';
 import { UserSession } from './src/domain/model/UserSession';
 import { ApiEnvironment } from './src/infrastructure/adapter/out/config/ApiEndpointStrategy';
 import { DashboardNotificationsScreen } from './src/infrastructure/adapter/in/ui/DashboardNotificationsScreen';
@@ -18,6 +25,8 @@ export default function App(): React.JSX.Element {
   const [environment, setEnvironment] = useState<ApiEnvironment>(() =>
     container.endpointContext.getEnvironment()
   );
+  const { width, height } = useWindowDimensions();
+  const isDesktopViewport = width > 460;
 
   useEffect(() => {
     let mounted = true;
@@ -40,65 +49,189 @@ export default function App(): React.JSX.Element {
   const activeEndpoints = container.endpointContext.getEndpoints();
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar style="light" />
-      <View style={styles.topStrip}>
-        <Text style={styles.topStripText}>
-          DESDE 2018 · QUITO · SUPLEMENTOS Y VITAMINAS
-        </Text>
-      </View>
+    <View
+      style={[
+        styles.outerBackdrop,
+        isDesktopViewport && styles.outerBackdropDesktop
+      ]}
+    >
+      <SafeAreaView
+        style={[
+          styles.phoneShell,
+          isDesktopViewport && [
+            styles.phoneShellDesktop,
+            { maxHeight: Math.max(640, Math.min(860, height - 32)) }
+          ]
+        ]}
+      >
+        <StatusBar style="light" />
+        <View style={styles.topBar}>
+          <View style={styles.brandRow}>
+            <Text style={styles.brandText}>
+              GYM<Text style={styles.brandRed}>FOOD</Text>
+            </Text>
+            <Text style={styles.brandSub}>UIO · MOBILE</Text>
+          </View>
+          <View
+            style={[
+              styles.envPill,
+              environment === 'local' ? styles.envPillLocal : styles.envPillCloud
+            ]}
+          >
+            <View
+              style={[
+                styles.envDot,
+                environment === 'local'
+                  ? styles.envDotLocal
+                  : styles.envDotCloud
+              ]}
+            />
+            <Text style={styles.envPillText}>
+              {environment === 'local' ? 'LOCAL' : 'AWS ALB'}
+            </Text>
+          </View>
+        </View>
 
-      {session ? (
-        <DashboardNotificationsScreen
-          session={session}
-          getNotificationsUseCase={container.getNotificationsUseCase}
-          logoutUseCase={container.logoutUseCase}
-          environment={environment}
-          endpointLabel={activeEndpoints.label}
-          notificationsUrl={activeEndpoints.notificationsBaseUrl}
-          onToggleEnvironment={handleToggleEnvironment}
-          onLoggedOut={() => setSession(null)}
-        />
-      ) : authView === 'login' ? (
-        <LoginScreen
-          loginUseCase={container.loginUseCase}
-          environment={environment}
-          endpointLabel={activeEndpoints.label}
-          endpointUrl={activeEndpoints.authBaseUrl}
-          onToggleEnvironment={handleToggleEnvironment}
-          onLoginSuccess={(authenticated) => setSession(authenticated)}
-          onNavigateToRegister={() => setAuthView('register')}
-        />
-      ) : (
-        <RegisterScreen
-          registerUseCase={container.registerUseCase}
-          environment={environment}
-          endpointLabel={activeEndpoints.label}
-          endpointUrl={activeEndpoints.authBaseUrl}
-          onToggleEnvironment={handleToggleEnvironment}
-          onRegisterSuccess={(authenticated) => setSession(authenticated)}
-          onNavigateToLogin={() => setAuthView('login')}
-        />
-      )}
-    </SafeAreaView>
+        <View style={styles.screenBody}>
+          {session ? (
+            <DashboardNotificationsScreen
+              session={session}
+              getNotificationsUseCase={container.getNotificationsUseCase}
+              logoutUseCase={container.logoutUseCase}
+              environment={environment}
+              endpointLabel={activeEndpoints.label}
+              notificationsUrl={activeEndpoints.notificationsBaseUrl}
+              onToggleEnvironment={handleToggleEnvironment}
+              onLoggedOut={() => setSession(null)}
+            />
+          ) : authView === 'login' ? (
+            <LoginScreen
+              loginUseCase={container.loginUseCase}
+              environment={environment}
+              endpointLabel={activeEndpoints.label}
+              endpointUrl={activeEndpoints.authBaseUrl}
+              cognitoConfig={activeEndpoints.cognito}
+              onToggleEnvironment={handleToggleEnvironment}
+              onLoginSuccess={(authenticated) => setSession(authenticated)}
+              onNavigateToRegister={() => setAuthView('register')}
+            />
+          ) : (
+            <RegisterScreen
+              registerUseCase={container.registerUseCase}
+              environment={environment}
+              endpointLabel={activeEndpoints.label}
+              endpointUrl={activeEndpoints.authBaseUrl}
+              onToggleEnvironment={handleToggleEnvironment}
+              onRegisterSuccess={(authenticated) => setSession(authenticated)}
+              onNavigateToLogin={() => setAuthView('login')}
+            />
+          )}
+        </View>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  outerBackdrop: {
     flex: 1,
-    backgroundColor: GymFoodTheme.colors.bg
+    backgroundColor: GymFoodTheme.colors.outerBackdrop
   },
-  topStrip: {
-    backgroundColor: GymFoodTheme.colors.black,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    alignItems: 'center'
+  outerBackdropDesktop: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 16
   },
-  topStripText: {
+  phoneShell: {
+    flex: 1,
+    width: '100%',
+    backgroundColor: GymFoodTheme.colors.appBg
+  },
+  phoneShellDesktop: {
+    maxWidth: 430,
+    borderRadius: GymFoodTheme.radius.phone,
+    borderWidth: 1,
+    borderColor: GymFoodTheme.colors.border,
+    overflow: 'hidden',
+    ...Platform.select({
+      web: {
+        boxShadow: '0 24px 60px rgba(0, 0, 0, 0.65)'
+      },
+      default: {
+        shadowColor: '#000000',
+        shadowOpacity: 0.5,
+        shadowRadius: 24,
+        shadowOffset: { width: 0, height: 12 },
+        elevation: 16
+      }
+    })
+  },
+  topBar: {
+    backgroundColor: GymFoodTheme.colors.brandBlack,
+    borderBottomWidth: 2,
+    borderBottomColor: GymFoodTheme.colors.red,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between'
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 8
+  },
+  brandText: {
+    fontSize: 20,
+    fontWeight: '900',
     color: GymFoodTheme.colors.white,
+    letterSpacing: 1
+  },
+  brandRed: {
+    color: GymFoodTheme.colors.red
+  },
+  brandSub: {
     fontSize: 10,
     fontWeight: '700',
-    letterSpacing: 0.8
+    color: GymFoodTheme.colors.muted,
+    letterSpacing: 1
+  },
+  envPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: GymFoodTheme.radius.pill,
+    borderWidth: 1
+  },
+  envPillLocal: {
+    backgroundColor: GymFoodTheme.colors.emeraldBg,
+    borderColor: 'rgba(16, 185, 129, 0.35)'
+  },
+  envPillCloud: {
+    backgroundColor: GymFoodTheme.colors.yellowBg,
+    borderColor: 'rgba(250, 204, 21, 0.35)'
+  },
+  envDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3
+  },
+  envDotLocal: {
+    backgroundColor: GymFoodTheme.colors.emerald
+  },
+  envDotCloud: {
+    backgroundColor: GymFoodTheme.colors.yellow
+  },
+  envPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: GymFoodTheme.colors.white
+  },
+  screenBody: {
+    flex: 1,
+    backgroundColor: GymFoodTheme.colors.appBg
   }
 });

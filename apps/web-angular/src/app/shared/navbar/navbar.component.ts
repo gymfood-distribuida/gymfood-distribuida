@@ -29,7 +29,9 @@ import { AuthService } from '../../core/services/auth.service';
             Notificaciones MS-08
             <span class="gf-badge gf-badge-red" style="margin-left: 4px;">LIVE</span>
           </a>
-          <a routerLink="/admin" routerLinkActive="active-link" class="nav-item">Panel Jefe (Mock)</a>
+          @if (auth.hasAnyRole(['ADMIN', 'JEFE'])) {
+            <a routerLink="/admin" routerLinkActive="active-link" class="nav-item">Panel Admin / Jefe</a>
+          }
         </nav>
 
         <div style="display: flex; align-items: center; gap: 10px;">
@@ -65,7 +67,10 @@ export class NavbarComponent {
   private router = inject(Router);
 
   salir(): void {
-    this.auth.logout();
-    this.router.navigate(['/bienvenida']);
+    const redirectCognito = this.auth.useCognito;
+    this.auth.logout(redirectCognito);
+    if (!redirectCognito) {
+      void this.router.navigate(['/bienvenida']);
+    }
   }
 }
