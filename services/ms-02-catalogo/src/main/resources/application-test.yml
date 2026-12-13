@@ -1,0 +1,26 @@
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ""
+
+aws:
+  region: us-east-1
+
+catalogo:
+  dynamodb:
+    table: test-catalogo-productos
+  media:
+    bucket: test-catalogo-media
+  cache:
+    plantillas-ttl-minutes: 60
+
+gymfood:
+  internal:
+    service-key: test-internal-key
+
+management:
+  health:
+    redis:
+      enabled: false

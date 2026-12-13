@@ -1,0 +1,43 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: ms-02-catalogo
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI:}
+
+aws:
+  region: ${AWS_REGION:us-east-1}
+
+catalogo:
+  dynamodb:
+    table: ${CATALOGO_DYNAMODB_TABLE:gymfood-catalogo-productos}
+  media:
+    bucket: ${CATALOGO_MEDIA_BUCKET:gymfood-catalogo-media}
+  cache:
+    plantillas-ttl-minutes: 60
+
+gymfood:
+  internal:
+    service-key: ${GYMFOOD_INTERNAL_SERVICE_KEY:dev-internal-service-key}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
