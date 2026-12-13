@@ -1,0 +1,61 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: ms-03-inventario
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/gymfood_inventario}
+    username: ${SPRING_DATASOURCE_USERNAME:gymfood_user}
+    password: ${SPRING_DATASOURCE_PASSWORD:gymfood_pass}
+  jpa:
+    hibernate:
+      ddl-auto: ${SPRING_JPA_DDL_AUTO:update}
+    show-sql: false
+    open-in-view: false
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 500ms
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI:}
+
+notifications:
+  expiry:
+    url: ${NOTIFICATIONS_EXPIRY_URL:http://ms-08-notificaciones:8088/api/internal/notifications/expiry}
+
+catalogo:
+  internal:
+    url: ${CATALOGO_INTERNAL_URL:http://ms-02-catalogo:8082}
+
+gymfood:
+  internal:
+    service-key: ${GYMFOOD_INTERNAL_SERVICE_KEY:gymfood-local-internal-key-2026}
+
+inventario:
+  lock:
+    provider: redis
+    ttl-ms: 500
+    max-retries: 3
+    retry-delay-ms: 50
+  notifications:
+    provider: http
+  catalogo:
+    provider: http
+  caducidad:
+    cron: "0 0 8 * * *"
+    dias-alerta: 30
+    scheduling-enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
