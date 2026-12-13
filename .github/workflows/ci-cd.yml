@@ -117,9 +117,8 @@ jobs:
         env:
           EXPO_NO_TELEMETRY: '1'
         run: |
-          npm ci
           if [ "${{ steps.filter.outputs.mobile }}" = "true" ]; then
-            npm test --workspace=mobile -- --watchAll=false
+            (cd apps/mobile && npm install --no-audit --no-fund && npm test)
           fi
           if [ "${{ steps.filter.outputs.web }}" = "true" ]; then
             (cd apps/web-angular && npm ci && npm run build -- --configuration production)
