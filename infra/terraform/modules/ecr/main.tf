@@ -14,6 +14,22 @@ resource "aws_ecr_repository" "notifications" {
   tags = { Name = "${var.project_name}-${var.environment}-ms-08-notificaciones" }
 }
 
+resource "aws_ecr_repository" "catalogo" {
+  name                 = "${var.project_name}-${var.environment}-ms-02-catalogo"
+  image_tag_mutability = "MUTABLE"
+  force_delete         = true
+
+  tags = { Name = "${var.project_name}-${var.environment}-ms-02-catalogo" }
+}
+
+resource "aws_ecr_repository" "inventario" {
+  name                 = "${var.project_name}-${var.environment}-ms-03-inventario"
+  image_tag_mutability = "MUTABLE"
+  force_delete         = true
+
+  tags = { Name = "${var.project_name}-${var.environment}-ms-03-inventario" }
+}
+
 locals {
   lifecycle_policy = jsonencode({
     rules = [
@@ -38,5 +54,15 @@ resource "aws_ecr_lifecycle_policy" "auth" {
 
 resource "aws_ecr_lifecycle_policy" "notifications" {
   repository = aws_ecr_repository.notifications.name
+  policy     = local.lifecycle_policy
+}
+
+resource "aws_ecr_lifecycle_policy" "catalogo" {
+  repository = aws_ecr_repository.catalogo.name
+  policy     = local.lifecycle_policy
+}
+
+resource "aws_ecr_lifecycle_policy" "inventario" {
+  repository = aws_ecr_repository.inventario.name
   policy     = local.lifecycle_policy
 }

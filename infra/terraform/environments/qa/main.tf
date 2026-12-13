@@ -68,6 +68,13 @@ module "frontend_s3" {
   force_destroy = true
 }
 
+module "catalogo_storage" {
+  source        = "../../modules/catalogo_storage"
+  project_name  = "gymfood"
+  environment   = "qa"
+  force_destroy = true
+}
+
 module "ecr" {
   source       = "../../modules/ecr"
   project_name = "gymfood"
@@ -113,6 +120,10 @@ module "compute" {
   max_size             = 1
   auth_image           = module.ecr.auth_repository_url
   notifications_image  = module.ecr.notifications_repository_url
+  catalogo_image       = module.ecr.catalogo_repository_url
+  inventario_image     = module.ecr.inventario_repository_url
+  catalogo_table_name  = module.catalogo_storage.catalogo_table_name
+  media_bucket_name    = module.catalogo_storage.media_bucket_name
   db_host              = module.rds.endpoint
   db_port              = module.rds.port
   db_name              = module.rds.db_name
@@ -161,6 +172,26 @@ output "ecr_auth_url" {
 
 output "ecr_notifications_url" {
   value = module.ecr.notifications_repository_url
+}
+
+output "ecr_catalogo_url" {
+  value = module.ecr.catalogo_repository_url
+}
+
+output "ecr_inventario_url" {
+  value = module.ecr.inventario_repository_url
+}
+
+output "catalogo_table_name" {
+  value = module.catalogo_storage.catalogo_table_name
+}
+
+output "media_bucket_name" {
+  value = module.catalogo_storage.media_bucket_name
+}
+
+output "media_bucket_url" {
+  value = module.catalogo_storage.media_bucket_url
 }
 
 output "rds_endpoint" {

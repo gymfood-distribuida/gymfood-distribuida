@@ -30,7 +30,7 @@ const DEFAULT_COGNITO_CONFIG: CognitoMobileConfig = {
   region: 'us-east-1',
   userPoolId: 'us-east-1_tpDmSufWT',
   clientId: 'ivtlnhmabajs4dn8ace1t4grs',
-  hostedUiDomain: 'https://gymfood-qa-171078600470.auth.us-east-1.amazoncognito.com',
+  hostedUiDomain: 'https://gymfood-qa-690132222328.auth.us-east-1.amazoncognito.com',
   redirectUri: 'gymfood://callback'
 };
 

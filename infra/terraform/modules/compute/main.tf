@@ -60,6 +60,38 @@ resource "aws_lb_target_group" "notifications" {
   }
 }
 
+resource "aws_lb_target_group" "catalogo" {
+  name     = "${var.project_name}-${var.environment}-catalogo-tg"
+  port     = 8082
+  protocol = "HTTP"
+  vpc_id   = var.vpc_id
+
+  health_check {
+    path                = "/actuator/health"
+    interval            = 30
+    timeout             = 5
+    healthy_threshold   = 2
+    unhealthy_threshold = 3
+    matcher             = "200"
+  }
+}
+
+resource "aws_lb_target_group" "inventario" {
+  name     = "${var.project_name}-${var.environment}-inventario-tg"
+  port     = 8083
+  protocol = "HTTP"
+  vpc_id   = var.vpc_id
+
+  health_check {
+    path                = "/actuator/health"
+    interval            = 30
+    timeout             = 5
+    healthy_threshold   = 2
+    unhealthy_threshold = 3
+    matcher             = "200"
+  }
+}
+
 resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.main.arn
   port              = 80
@@ -108,6 +140,38 @@ resource "aws_lb_listener_rule" "notifications" {
   }
 }
 
+resource "aws_lb_listener_rule" "catalogo" {
+  listener_arn = aws_lb_listener.http.arn
+  priority     = 15
+
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.catalogo.arn
+  }
+
+  condition {
+    path_pattern {
+      values = ["/api/v1/catalogo", "/api/v1/catalogo/*"]
+    }
+  }
+}
+
+resource "aws_lb_listener_rule" "inventario" {
+  listener_arn = aws_lb_listener.http.arn
+  priority     = 25
+
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.inventario.arn
+  }
+
+  condition {
+    path_pattern {
+      values = ["/api/v1/inventario", "/api/v1/inventario/*"]
+    }
+  }
+}
+
 resource "aws_launch_template" "app_lt" {
   name_prefix   = "${var.project_name}-${var.environment}-lt-"
   image_id      = data.aws_ami.amazon_linux.id
@@ -133,6 +197,10 @@ resource "aws_launch_template" "app_lt" {
     registry             = split("/", var.auth_image)[0]
     auth_image           = var.auth_image
     notifications_image  = var.notifications_image
+    catalogo_image       = var.catalogo_image
+    inventario_image     = var.inventario_image
+    catalogo_table_name  = var.catalogo_table_name
+    media_bucket_name    = var.media_bucket_name
     db_host              = var.db_host
     db_port              = var.db_port
     db_name              = var.db_name
@@ -141,6 +209,9 @@ resource "aws_launch_template" "app_lt" {
     n8n_token            = var.n8n_webhook_token
     cognito_user_pool_id = var.cognito_user_pool_id
     cognito_issuer_uri   = var.cognito_issuer_uri
+    alb_dns              = aws_lb.main.dns_name
+    frontend_website_url = var.frontend_website_url
+    frontend_host        = replace(var.frontend_website_url, "http://", "")
     frontend_invite_url  = "${var.frontend_website_url}/invitation/accept"
     root_admin_email     = var.root_admin_email
     internal_service_key = var.internal_service_key
@@ -158,7 +229,7 @@ resource "aws_autoscaling_group" "app_asg" {
   min_size                  = var.min_size
   max_size                  = var.max_size
   vpc_zone_identifier       = var.public_subnet_ids
-  target_group_arns         = [aws_lb_target_group.auth.arn, aws_lb_target_group.notifications.arn]
+  target_group_arns         = [aws_lb_target_group.auth.arn, aws_lb_target_group.notifications.arn, aws_lb_target_group.catalogo.arn, aws_lb_target_group.inventario.arn]
   health_check_type         = "EC2"
   health_check_grace_period = 400
 
