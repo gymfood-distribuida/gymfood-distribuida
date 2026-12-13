@@ -10,3 +10,15 @@ export const authGuard: CanActivateFn = () => {
   }
   return router.createUrlTree(['/auth']);
 };
+
+export const adminRoleGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  if (!auth.isAuthenticated()) {
+    return router.createUrlTree(['/auth']);
+  }
+  if (auth.hasAnyRole(['ADMIN', 'JEFE'])) {
+    return true;
+  }
+  return router.createUrlTree(['/tienda']);
+};
